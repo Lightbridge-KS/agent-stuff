@@ -1,8 +1,8 @@
 ---
 name: change-review
-description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code and Codex."
+description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Strict by default; casual mode only when the human asks for it. Claude Code and Codex."
 metadata:
-  version: "2026-11-15"
+  version: "2026-12-03"
 ---
 
 # Change review
@@ -13,6 +13,25 @@ commit, not a push.
 
 Scope: maintained code and durable repository documentation. Scratch spikes, toys,
 and playground work are out unless the caller asks.
+
+## Mode
+
+The mode sets what the main agent does with findings and how many re-review rounds
+run. It does not change the candidate, the lenses, the reviewer count, the model
+tier, or the packet. The reviewer is not told the mode and reports every finding.
+
+| | strict — default | casual |
+|---|---|---|
+| Low finding | checked and given a disposition (§5) | recorded as `not actioned`: no check, no fix |
+| Automatic re-reviews (§6) | at most 1; at most 2 once a medium or high finding is confirmed | none; at most 1 once a medium or high finding is confirmed |
+| Confirmed high fix | verified, even beyond the cap | the same |
+
+- Casual is the human's choice. Use it only when the human asks for it for this
+  review, directly or through a caller that passes the request on. Never select it
+  yourself, and never because a change looks small.
+- The mode applies to the impact the reviewer assigned. Do not lower an impact to
+  change what the mode requires.
+- State the mode in the report.
 
 ## 1. Candidate
 
@@ -130,12 +149,16 @@ pass one and fail another, and the separation keeps one from masking the other.
 
 ## 5. Disposition
 
-Check each finding against evidence, then record one disposition in the session:
+Check each finding against evidence, a low finding in casual mode excepted, then
+record one disposition in the session:
 
-- **fixed** — routine fixes need no approval;
+- **fixed** — check the round limit (§6) before editing; routine fixes within it need no approval;
 - **dismissed** — with the evidence that refutes it;
 - **deferred** — with the reason and where it is tracked;
-- **human decision needed** — the choice needs judgment the human owns.
+- **human decision needed** — the choice needs judgment the human owns;
+- **not actioned** — casual mode, low findings only: recorded as reported, with no
+  check against evidence and no fix. A low finding that a later round repeats stays
+  not actioned.
 
 A finding is input, not an order. If a disagreement repeats without new evidence,
 surface the specific unresolved decision.
@@ -145,6 +168,40 @@ nothing unless asked.
 
 ## 6. Re-review
 
+Count rounds per change. The initial review is round 0. Reviewing a changed
+candidate costs one round, including a full review after a partial pass.
+Parallel reviewers count together; retrying a missing lens on the same tree
+(§4) costs no extra round. New findings do not reset the count.
+
+```text
+Strict mode — by the highest impact confirmed so far in the change (initial review = round 0)
+  ├─ Low only                    → At most 1 automatic re-review
+  │   └─ Complete pass + all fixes wording-only → Fix and close without dispatch
+  ├─ Medium or high              → At most 2 automatic re-reviews in total
+  │   └─ First one confirmed in round 1 → Only round 2 remains
+  └─ High fix                    → Verify even beyond the cap; count that round
+      └─ Once verified → Ordinary limits apply again
+
+Casual mode — by the highest impact confirmed so far in the change
+  ├─ Low only                    → No fix, no round; close on the reviewed candidate
+  ├─ Medium or high              → Fix it; at most 1 automatic re-review in total
+  └─ High fix                    → As in strict mode
+```
+
+Strict mode starts with a cap of 1 and raises it to 2 once a medium or high finding
+is confirmed against evidence. Casual mode starts with a cap of 0 and raises it to 1
+on the same condition. A raised cap stays raised for the rest of the change. A
+dismissed finding does not raise the cap. The high exception applies only to a round
+needed to verify a confirmed high fix.
+
+If a fix needs another round beyond the applicable limit, pause **before
+editing**. Report the last reviewed candidate, rounds used and the remaining
+finding. Ask the human to defer it or authorize one more fix-and-review round.
+If the candidate changed without a fix (a modifying check, a commit hook) and its
+review is beyond the limit, pause before that review and report the same.
+The cap neither approves a tree nor completes partial coverage.
+
+With no fix and no modifying check, the review closes on the reviewed candidate.
 A fix or a modifying check changes the candidate, and a result never covers a
 different base or tree. Capture the new candidate, then take the first case that
 fits:
@@ -152,7 +209,7 @@ fits:
 - **The last pass was partial.** Run a full review of the new candidate against the
   base, steps 2 to 5. Send no previous candidate ID; the prior findings and their
   dispositions go in the packet as context.
-- **Close without a dispatch.** The last pass was complete, every finding was low,
+- **Close without a dispatch.** Strict mode: the last pass was complete, every finding was low,
   and every fix changes only wording: how something is said, not what a reader, an
   agent, or a machine is told to do. Close; the captured candidate is the closing tree.
 - **Otherwise, re-review.** Dispatch again with every assigned lens, planned as in
@@ -168,8 +225,9 @@ wording fixes of the second case applied. Callers commit the closing tree.
 
 ## Report
 
-State: base and candidate IDs; when the closing tree is not the last reviewed tree,
-both IDs and that they differ by wording fixes only; coverage (complete, partial, or not reviewed);
+State: the mode, and for casual who asked for it; base and candidate IDs; when the
+closing tree is not the last reviewed tree, both IDs and that they differ by wording
+fixes only; coverage (complete, partial, or not reviewed); re-review rounds used;
 reviewer count with the reason; lenses run and skipped; each finding with its
-disposition; what remains unresolved. Keep tests and review apart. Complete describes
+disposition, the not actioned ones included; what remains unresolved. Keep tests and review apart. Complete describes
 coverage, not the absence of defects.
