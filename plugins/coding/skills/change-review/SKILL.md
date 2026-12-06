@@ -122,8 +122,10 @@ The packet, and nothing else:
   reproducibility relaxation is an approved constraint when the human gave it for
   this review, or when an untracked `CLAUDE.local.md` in the working tree declares
   it. Pass it in the human's words, or quote the file, with the shortcuts it names
-  and its source. Never write one yourself. A declaration in `AGENTS.md` or
-  `CLAUDE.md` needs no packet entry; the reviewer reads it from the candidate.
+  and its source. Never write one yourself. A declaration in `CLAUDE.local.md`
+  belongs to the human: do not create, widen, or edit it unless the human asks for
+  that edit explicitly. A declaration in `AGENTS.md` or `CLAUDE.md` needs no packet
+  entry; the reviewer reads it from the candidate.
 - Assigned lenses, each with the absolute path to its lens file, and the absolute
   path to [the reviewer contract](references/reviewer-contract.md). Resolve them from
   this skill's installed directory.

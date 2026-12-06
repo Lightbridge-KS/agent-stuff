@@ -65,7 +65,8 @@ setup. Existing secrets and data-handling rules still apply.
 A repository can declare in its agent instructions (`AGENTS.md`, `CLAUDE.md`) that it
 accepts named local shortcuts for now, for example an absolute path to a sibling
 checkout used as a reference. Its author can declare the same in an untracked
-`CLAUDE.local.md`. Leave a reference inside that declared scope in place,
+`CLAUDE.local.md`; that declaration belongs to the human, so do not create, widen,
+or edit it unless the human asks for that edit explicitly. Leave a reference inside that declared scope in place,
 and do not extend the scope to anything the declaration does not name. It does not
 cover what ships, publishes, or runs in CI, nor secrets, personal data, or a
 disclosure rule of the repository.
