@@ -2,7 +2,7 @@
 name: change-review
 description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Strict by default; casual mode only when the human asks for it. Claude Code and Codex."
 metadata:
-  version: "2026-12-03"
+  version: "2026-12-06"
 ---
 
 # Change review
@@ -118,7 +118,12 @@ and repository instructions.
 The packet, and nothing else:
 
 - Repository location; base and candidate object IDs.
-- Intended outcome, approved constraints, relevant design references.
+- Intended outcome, approved constraints, relevant design references. A
+  reproducibility relaxation is an approved constraint when the human gave it for
+  this review, or when an untracked `CLAUDE.local.md` in the working tree declares
+  it. Pass it in the human's words, or quote the file, with the shortcuts it names
+  and its source. Never write one yourself. A declaration in `AGENTS.md` or
+  `CLAUDE.md` needs no packet entry; the reviewer reads it from the candidate.
 - Assigned lenses, each with the absolute path to its lens file, and the absolute
   path to [the reviewer contract](references/reviewer-contract.md). Resolve them from
   this skill's installed directory.
@@ -228,6 +233,7 @@ wording fixes of the second case applied. Callers commit the closing tree.
 State: the mode, and for casual who asked for it; base and candidate IDs; when the
 closing tree is not the last reviewed tree, both IDs and that they differ by wording
 fixes only; coverage (complete, partial, or not reviewed); re-review rounds used;
-reviewer count with the reason; lenses run and skipped; each finding with its
+reviewer count with the reason; lenses run and skipped; a reproducibility relaxation
+passed in the packet, with its source; each finding with its
 disposition, the not actioned ones included; what remains unresolved. Keep tests and review apart. Complete describes
 coverage, not the absence of defects.
