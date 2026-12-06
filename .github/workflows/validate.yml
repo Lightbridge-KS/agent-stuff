@@ -67,6 +67,15 @@ jobs:
           pnpm lint
           pnpm typecheck
           pnpm test
+      - name: ui-labels checker tests
+        run: uv run tests/test_ui_labels.py
+      - name: ui-labels overlay dry checks
+        working-directory: tests/ui-labels
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm lint
+          pnpm typecheck
+          pnpm test
       - name: Run notebook-tools tests
         run: uv run tests/test_notebook_tools.py
       - name: Run Codex plugin packaging tests
