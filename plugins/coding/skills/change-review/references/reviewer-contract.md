@@ -64,10 +64,12 @@ results, not a record of the work. Use labelled lines and fragments, not paragra
 1. **Coverage:** `complete` or `partial`; base and candidate IDs; lenses assigned;
    one `Scope` line with the files changed and the files traced beyond the diff. A
    partial review names what is missing.
-2. **One section per assigned lens**, in the order assigned. A lens with no findings
+2. **Prior findings**, on a re-review only: one line per prior finding marked fixed,
+   `<id>: fixed`, or `<id>: not fixed` with what remains.
+3. **One section per assigned lens**, in the order assigned. A lens with no findings
    is one line: `<lens>: No findings within the reviewed scope.` or
    `<lens>: Skipped: <reason>`. Otherwise its findings, ordered by impact.
-3. **Questions and limitations:** only what the main agent can act on: an item that
+4. **Questions and limitations:** only what the main agent can act on: an item that
    a lens sends here (a change of standard, an instance accepted by declaration), a
    decision the candidate leaves open, a check that needs execution. One or two
    sentences each. Omit the section when it is empty.
@@ -78,9 +80,6 @@ Leave out:
 - a restatement of the packet, of this contract, or of compliance with it;
 - lenses that were not assigned;
 - raw diffs and logs.
-
-On a re-review, give one line per prior finding marked fixed: `<id>: fixed`, or
-`<id>: not fixed`, with what remains.
 
 Complete means the requested scope was inspected. It does not certify the repository
 or replace tests.
