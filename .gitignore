@@ -17,3 +17,6 @@ _temp/
 dist/
 
 /.luarc.json
+
+# Node (test harnesses)
+node_modules/

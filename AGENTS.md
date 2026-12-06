@@ -30,7 +30,7 @@ bin/                                      # MACHINERY (not content): installer, 
   install.py  targets.toml                #   and the agent-target registry
   validate.py
   island_path.py                          #   island → workspace resolver (skills-island)
-tests/                                    # test suite (`just test` runs all)
+tests/                                    # test suites (`just test` runs the hermetic Python ones)
 docs/architecture.md                      # how and why this repo is structured
 .github/workflows/validate.yml            # CI gate on every PR and push to main
 ```
@@ -186,7 +186,7 @@ Python, executed via [`uv`](https://docs.astral.sh/uv/) (self-contained scripts 
 - `uv run bin/package.py --list` — list packageable skills.
 - `uv run bin/package.py` — package every skill into `dist/` (one archive per skill).
 - `uv run bin/package.py <skill>` / `--domain <domain>` — package one skill or one domain.
-- `just test` — the whole `tests/` suite. Individually:
+- `just test` — every hermetic Python suite in `tests/`. The live and browser suites have their own recipes (`just --list`), and so does the one Node suite, `tests/ui-labels/`: `just test-ui-labels-overlay` (needs `pnpm`). Individually:
   - `uv run tests/test_install.py` — installer guard + multi-agent tests.
   - `uv run tests/test_hooks.py` — hook opt-in gating tests.
   - `uv run tests/test_package.py` — packager layout + reproducibility tests.
@@ -201,6 +201,7 @@ Python, executed via [`uv`](https://docs.astral.sh/uv/) (self-contained scripts 
   - `uv run tests/test_deidentify.py` — the deidentify skill's `deid.py` (offline; `DEID_LIVE=1` for E2E).
   - `uv run tests/test_ask_form.py` — the ask-form skill's `ask_form.py` (validator, server contract, exit codes; offline).
   - `uv run tests/test_dicom_standard.py` — the dicom-standard skill's `dicom_std.py` (ref grammar, DocBook index + renderer, table grid, verbs, resumable pull; offline, `DICOM_STD_LIVE=1` for a real pull).
+  - `uv run tests/test_ui_labels.py` — the ui-labels skill's checker template (lister, `--check`, `--absent-from`, exit codes; offline, needs `node` and `git`). Its overlay template: `just test-ui-labels-overlay` (vitest in `tests/ui-labels/`, needs `pnpm`).
 
 Agent install targets live in `bin/targets.toml` — add an agent there (one block), no code
 change. A top-level `justfile` wraps the common recipes (`just validate`, `just package`,

@@ -184,7 +184,7 @@ at the repo.
 
 ```sh
 uv run bin/validate.py        # SKILL.md + manifests + scripts/hooks contracts
-just test                     # the whole tests/ suite (8 files)
+just test                     # every hermetic Python suite in tests/
 ```
 
 Editing guide and contracts: [`CLAUDE.md`](CLAUDE.md) (a.k.a. `AGENTS.md`). Design

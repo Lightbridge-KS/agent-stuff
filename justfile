@@ -21,7 +21,7 @@ package *args: validate
 install *args:
     uv run bin/install.py {{args}}
 
-# Run the full test suite
+# Run every hermetic Python test suite (live, browser, and the pnpm-based ui-labels overlay suites have their own recipes)
 test:
     uv run tests/test_install.py
     uv run tests/test_lightbridge.py
@@ -49,6 +49,7 @@ test:
     uv run tests/test_rich_document.py
     uv run tests/test_explorable_document.py
     uv run tests/test_dicom_standard.py
+    uv run tests/test_ui_labels.py
 
 # Real Quarto + loopback viewer acceptance (browser interaction checked separately).
 test-rich-document-live:
@@ -61,6 +62,10 @@ test-rich-document-browser:
 # Real MDX/TSX, Chromium, receiver, immutable archive, and standalone export acceptance.
 test-explorable-document-live:
     EXPLORABLE_DOCUMENT_LIVE=1 uv run tests/test_explorable_document_live.py
+
+# ui-labels overlay template: lint, typecheck, and vitest with pinned tools (needs pnpm).
+test-ui-labels-overlay:
+    cd tests/ui-labels && pnpm install --frozen-lockfile --ignore-scripts && pnpm lint && pnpm typecheck && pnpm test
 
 # Remove build artifacts
 clean:
