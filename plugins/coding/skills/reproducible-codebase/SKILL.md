@@ -4,7 +4,7 @@ description: >-
   Remove hidden local-environment dependencies when writing, changing, or reviewing
   maintained code and scripts, or promoting experiments into maintained use.
 metadata:
-  version: "2026-10-27"
+  version: "2026-12-06"
 ---
 
 # Reproducible codebase
@@ -24,6 +24,16 @@ shortcuts to answer a narrow question or demonstrate a mechanism. A kept toy sti
 does not need production configuration machinery. Reassess shortcuts when the work
 becomes a maintained dependency, reusable tool, or operational instruction.
 Existing secrets and data-handling rules still apply.
+
+A repository can declare in its agent instructions (`AGENTS.md`, `CLAUDE.md`) that it
+accepts named local shortcuts for now, for example an absolute path to a sibling
+checkout used as a reference. Its author can declare the same in an untracked
+`CLAUDE.local.md`; that declaration belongs to the human, so do not create, widen,
+or edit it unless the human asks for that edit explicitly. Leave a shortcut inside that declared scope in place,
+and do not extend the scope to anything the declaration does not name. It does not
+cover what ships, publishes, or runs in CI, nor secrets, personal data, or a
+disclosure rule of the repository.
+Never infer a relaxation from the age, size, or state of the repository.
 
 ## Expose the assumptions
 

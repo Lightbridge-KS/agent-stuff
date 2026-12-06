@@ -4,7 +4,7 @@ description: >-
   Make durable repository documentation usable without the original session when
   writing or reviewing agent instructions, README files, docs, or runbooks.
 metadata:
-  version: "2026-10-27"
+  version: "2026-12-06"
 ---
 
 # Write for the clone
@@ -61,6 +61,18 @@ that earns its maintenance cost; not every prose instruction needs a new script.
 Scratch notes and illustrative toys may retain local context. Reassess when they
 become reusable operational guidance; a kept toy alone does not require production
 setup. Existing secrets and data-handling rules still apply.
+
+A repository can declare in its agent instructions (`AGENTS.md`, `CLAUDE.md`) that it
+accepts named local shortcuts for now, for example an absolute path to a sibling
+checkout used as a reference. Its author can declare the same in an untracked
+`CLAUDE.local.md`; that declaration belongs to the human, so do not create, widen,
+or edit it unless the human asks for that edit explicitly. Leave a reference inside that declared scope in place,
+and do not extend the scope to anything the declaration does not name. It does not
+cover what ships, publishes, or runs in CI, nor secrets, personal data, or a
+disclosure rule of the repository.
+Never infer a relaxation from the age, size, or state of the repository.
+When writing such a declaration, name each accepted shortcut and the condition that
+ends it, for example the first release or a second contributor.
 
 Review from the intended reader's starting point: can the reader resolve each
 reference and follow the instructions with the declared prerequisites? Verify
