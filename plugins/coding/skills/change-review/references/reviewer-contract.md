@@ -50,18 +50,36 @@ Report concrete defects supported by evidence. Each finding has:
 - The consequence, and who or what it affects.
 - The smallest correction, or a focused check when only execution can establish it.
 
+Give each field one labelled line. Add a second sentence only when the evidence
+needs it.
+
 Leave out speculation, style preferences, duplicates, and demands for configuration
 nobody needs. No findings is a valid result.
 
 ## Return
 
-1. **Coverage:** complete or partial; base and candidate IDs; lenses assigned; scope
-   inspected.
-2. **One section per assigned lens**, in the order assigned. Each ends in findings
-   ordered by impact, `No findings within the reviewed scope.`, or
-   `Skipped: <reason>`.
-3. **Questions and limitations:** unresolved questions, and checks that need
-   execution.
+The main agent pays for every line of the return with its own context. Return
+results, not a record of the work. Use labelled lines and fragments, not paragraphs.
+
+1. **Coverage:** `complete` or `partial`; base and candidate IDs; lenses assigned;
+   one `Scope` line with the files changed and the files traced beyond the diff. A
+   partial review names what is missing.
+2. **Prior findings**, on a re-review only: one line per prior finding marked fixed,
+   `<id>: fixed`, or `<id>: not fixed` with what remains.
+3. **One section per assigned lens**, in the order assigned. A lens with no findings
+   is one line: `<lens>: No findings within the reviewed scope.` or
+   `<lens>: Skipped: <reason>`. Otherwise its findings, ordered by impact.
+4. **Questions and limitations:** only what the main agent can act on: an item that
+   a lens sends here (a change of standard, an instance accepted by declaration), a
+   decision the candidate leaves open, a check that needs execution. One or two
+   sentences each. Omit the section when it is empty.
+
+Leave out:
+
+- what was checked and found correct;
+- a restatement of the packet, of this contract, or of compliance with it;
+- lenses that were not assigned;
+- raw diffs and logs.
 
 Complete means the requested scope was inspected. It does not certify the repository
-or replace tests. Keep the report concise; omit raw diffs and logs.
+or replace tests.
