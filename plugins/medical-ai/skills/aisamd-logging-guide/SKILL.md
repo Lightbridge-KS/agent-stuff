@@ -7,7 +7,7 @@ description: >-
   Use when designing, reviewing, or gap-analysing logging, audit trails, or log retention
   for a medical-device AI app. For the MedLog wire format itself, use `medlog-ref`.
 metadata:
-  version: "2026-11-15"
+  version: "2026-12-07"
 ---
 
 # AI SaMD logging guide
@@ -114,6 +114,8 @@ Two ways in, both described in [review.md](references/review.md):
 - `dcmtk`, `orthanc-api` — the DICOM tools whose log output [phi-leaks.md](references/phi-leaks.md) covers.
 - `deidentify` — scan log samples or support excerpts for PHI before they leave the site.
 - `security-architecture` — the wider threat model the audit plane serves.
+- `logging-guide` — the general, domain-neutral logging rules (events, boundaries, levels,
+  wide events). This guide specialises them; where the two differ, this guide wins.
 
 ## Provenance and freshness
 
