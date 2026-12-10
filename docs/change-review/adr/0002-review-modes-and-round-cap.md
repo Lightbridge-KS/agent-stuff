@@ -1,5 +1,5 @@
 ---
-summary: Cap the automatic re-review rounds of change-review by finding impact, and add a casual mode that takes no action on low findings and runs one round fewer; strict stays the default.
+summary: Superseded by ADR 0003 (notes and a single re-review). Historical record. Caps the automatic re-review rounds of change-review by finding impact, and adds a casual mode that takes no action on low findings and runs one round fewer; strict stays the default.
 read_when:
   - changing the re-review step, the round cap, or the modes of the change-review skill
   - changing how the pr or yolo-ship skill selects a review mode
@@ -8,8 +8,10 @@ read_when:
 
 # Review modes and a re-review round cap
 
-Status: accepted, 2026-12-03. Amends the re-review contract of the
-[lens-based reviewer](0001-lens-based-reviewer.md).
+Status: superseded, 2026-12-10, by
+[notes and a single re-review](0003-notes-and-single-re-review.md), which removes
+the modes and the round cap. Accepted 2026-12-03. Amended the re-review contract of
+the [lens-based reviewer](0001-lens-based-reviewer.md).
 
 ## Change
 

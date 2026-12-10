@@ -11,11 +11,11 @@ The main agent owns decisions, fixes, verification, and delivery.
 - Base object ID and candidate tree ID.
 - Intended outcome, approved constraints, relevant design references.
 - Assigned lenses, with the path to each lens file.
-- Lens inputs: both reproducibility skill files; the spec text or path; the `unslop`
-  skill file for the prose lens.
+- Lens inputs: both reproducibility skill files, and a reproducibility relaxation
+  when one applies; the spec text or path; the `unslop` skill file for the prose
+  lens.
 - On a re-review: the previous candidate ID, and the prior findings with their
-  dispositions. Prior findings without a previous candidate ID are context for a
-  full review against the base.
+  dispositions.
 
 Read every assigned lens file first. A missing input, an unreadable path, or an
 object that does not resolve makes the review partial: say what is missing and
@@ -37,13 +37,25 @@ lens and leaves the review complete.
 - On a re-review, compare the previous candidate with the new one. Apply every
   assigned lens to that difference, and confirm each finding marked fixed. Do not
   repeat a finding that was dismissed with evidence unless the candidate now
-  contradicts that evidence.
+  contradicts that evidence. Return no notes.
 
-## Findings
+## Findings and notes
 
-Report concrete defects supported by evidence. Each finding has:
+Report concrete defects supported by evidence. Sort each one by its consequence,
+with one test: would the author stop the commit to fix this?
 
-- An identifier `<lens>-<n>` and an impact: high, medium, or low.
+- **Finding, high** — the change does the wrong thing, loses data, opens a security
+  hole, or breaks a contract that others rely on.
+- **Finding, medium** — a user, a maintainer, or an agent that follows the candidate
+  as written fails or is misled in a plausible case.
+- **Note** — true and worth one line, but nobody fails if the candidate ships.
+
+Grade by the consequence, not by how certain the defect is. A lens can say which
+kind its own defects are; it cannot add an impact.
+
+Each finding has:
+
+- An identifier `<lens>-<n>` and an impact: high or medium.
 - Candidate file and line, with supporting references when needed.
 - The defect.
 - The evidence the lens asks for.
@@ -53,8 +65,12 @@ Report concrete defects supported by evidence. Each finding has:
 Give each field one labelled line. Add a second sentence only when the evidence
 needs it.
 
+A note is one line: `<file>:<line> — <defect> — <correction>`. Return at most five
+notes per lens, the most consequential first. When there are more, end the list with
+`+<n> more`.
+
 Leave out speculation, style preferences, duplicates, and demands for configuration
-nobody needs. No findings is a valid result.
+nobody needs. No findings and no notes is a valid result.
 
 ## Return
 
@@ -66,9 +82,10 @@ results, not a record of the work. Use labelled lines and fragments, not paragra
    partial review names what is missing.
 2. **Prior findings**, on a re-review only: one line per prior finding marked fixed,
    `<id>: fixed`, or `<id>: not fixed` with what remains.
-3. **One section per assigned lens**, in the order assigned. A lens with no findings
-   is one line: `<lens>: No findings within the reviewed scope.` or
-   `<lens>: Skipped: <reason>`. Otherwise its findings, ordered by impact.
+3. **One section per assigned lens**, in the order assigned: its findings, ordered
+   by impact, then its notes under a `Notes:` label. A lens with neither is one
+   line: `<lens>: No findings within the reviewed scope.` or
+   `<lens>: Skipped: <reason>`.
 4. **Questions and limitations:** only what the main agent can act on: an item that
    a lens sends here (a change of standard, an instance accepted by declaration), a
    decision the candidate leaves open, a check that needs execution. One or two

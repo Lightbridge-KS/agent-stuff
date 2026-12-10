@@ -8,8 +8,9 @@ Find the standards in the candidate tree: agent instruction files (`AGENTS.md`,
 glossary of domain terms. Read them from the candidate, not the working tree. None
 found: return `Skipped: no documented standards`.
 
-- A breach of a documented rule is a finding. Say whether the rule is stated as
-  mandatory or as a preference.
+- A breach of a rule that the repository states as mandatory is a finding: medium,
+  or high when it meets the high definition. A breach of a rule stated as a
+  preference is a note.
 - Only what the repository documents counts. Do not import outside conventions or
   personal taste.
 - Skip rules the repository's tooling enforces.
