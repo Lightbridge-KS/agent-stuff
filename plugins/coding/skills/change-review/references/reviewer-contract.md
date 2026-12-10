@@ -65,9 +65,15 @@ Each finding has:
 Give each field one labelled line. Add a second sentence only when the evidence
 needs it.
 
-A note is one line: `<file>:<line> — <defect> — <correction>`. Return at most five
-notes per lens, the most consequential first. When there are more, end the list with
-`+<n> more`.
+A note is one line, with no field labels and no second sentence:
+`<file>:<line> — <defect> — <correction>`. For example:
+
+```text
+src/cli.py:42 — prints `p95.0` where the report script prints `p95` — format the value with `:g`
+```
+
+Return at most five notes per lens, the most consequential first. When there are
+more, end the list with `+<n> more`.
 
 Leave out speculation, style preferences, duplicates, and demands for configuration
 nobody needs. No findings and no notes is a valid result.

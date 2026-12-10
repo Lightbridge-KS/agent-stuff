@@ -13,8 +13,10 @@ files count, and its numbered rules are the patterns. Without that file, return
 - Detect only. The rewrite goes in the note or the finding as the correction.
 - A style the repository documents overrides a rule. Leave code, command output, and
   quoted text alone.
-- Report one note per file: the rule numbers, up to three quoted instances, and a
-  count of the rest.
+- Report one note per file, in the one-line form of the contract. The line is the
+  first instance. The defect slot holds the rule numbers, up to three quoted
+  instances, and a count of the rest. The correction slot holds the rewrite of the
+  first instance.
 - Report a finding, at medium, only when a pattern changes what the text claims: a
   vague attribution, or a conclusion with no fact behind it. One finding per file
   covers every such instance in it.
