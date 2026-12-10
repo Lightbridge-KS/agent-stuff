@@ -10,6 +10,8 @@ read_when:
 
 Status: accepted, 2026-11-15. Supersedes the scope of the
 [reproducibility reviewer v1](../../archive/reproducibility/reviewer-v1.md).
+Amended 2026-12-10 by [notes and a single re-review](0003-notes-and-single-re-review.md):
+at most two reviewers, and the finding schema gains notes.
 
 ## Change
 
