@@ -2,7 +2,7 @@
 name: yolo-ship
 description: "Autonomous git workflow for low-risk work: commit → push → PR → watch CI → fix if red → merge when green → switch-pull-prune. OPT-IN ONLY: invoke only when the user explicitly says 'yolo ship' or /yolo-ship in the current turn — never self-select, never chain from another task."
 metadata:
-  version: "2026-12-10"
+  version: "2026-12-15"
 ---
 
 # YOLO Ship
@@ -26,8 +26,8 @@ Absent that trigger, this skill must never run, even as a "helpful" continuation
      branch protection — the merge would be blocked anyway; check via `gh`).
 1. **Ship** — invoke the `pr` skill. It owns branch policy, dry gates, the change
    review, and the draft-PR contract. A dry-gate failure, a partial review, a
-   finding that remains after the re-review, or a finding that needs a human
-   decision stops the whole flow there.
+   finding that verification leaves unresolved, a finding that remains after the
+   re-review, or a finding that needs a human decision stops the whole flow there.
 2. **Ready** — `gh pr ready` (drafts can't merge, and some CI skips them).
 3. **Watch** — `gh pr checks --watch` (re-run on command timeout; state is
    re-entrant).

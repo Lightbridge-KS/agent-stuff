@@ -28,5 +28,6 @@ Without them this lens is partial.
   CI. It never covers secrets, personal data, or a disclosure rule of the repository.
 - Do not infer a relaxation from the age, size, or state of the repository.
 
-Evidence: the hidden assumption or the missing context, and the supported environment
-or intended reader it fails.
+Evidence: the documented step, the missing prerequisite or the hidden assumption,
+and the failure it causes in a supported environment or for the intended reader. A
+setup that differs from the author's is not evidence by itself.
