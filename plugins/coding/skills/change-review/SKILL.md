@@ -228,7 +228,7 @@ non-material finding again only when the recorded reason does not hold in the
 candidate. Verify each new or returned finding as in §5; one that is refuted or
 non-material does not stand. Then:
 
-- **Every fix is confirmed, no new finding stands, and nothing is unresolved:**
+- **Every fix is confirmed, no new finding stands, and no outcome is unresolved:**
   close on the re-reviewed candidate.
 - **Otherwise:** stop. Do not fix it: no review would cover that fix. Report the
   re-reviewed candidate and each remaining finding. The human defers the finding or
@@ -256,7 +256,13 @@ Unresolved: <what the human must decide, or the fact that is missing>, or `none`
 ```
 
 - Lead with what the human must act on: put the *Unresolved* line first when it is
-  not `none`.
+  not `none`. The line can hold an open decision from a reviewer question; that
+  item is for the human to read and does not pause the caller. An unresolved
+  outcome (of a finding, or of a check from a question) and a finding that needs a
+  human decision do.
+- *Raised* counts findings after grouping: the findings the reviewers returned,
+  plus each note or question that verification handled as a finding. The four
+  outcomes add up to it.
 - A finding line names the outcome when it is refuted, non-material, or unresolved,
   and the disposition when it is confirmed. A refuted **high** finding carries its
   counterevidence in the line. A non-material finding names the test it failed.

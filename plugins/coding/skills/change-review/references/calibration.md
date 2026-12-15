@@ -21,7 +21,8 @@ Each one names the test that decides it.
 - The changed function mishandles an empty list, and its only caller rejects an
   empty list first. Reachability fails. If a second supported caller skips that
   guard, trace that path and report it.
-- A function has no test. Consequence fails: no failing path is named.
+- A function has no test. The do-not-report list covers it: a request for more
+  tests with no failing path named.
 - The base has the same wrong default, and the change does not touch it. Causality
   fails.
 

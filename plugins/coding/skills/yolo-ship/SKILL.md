@@ -26,8 +26,8 @@ Absent that trigger, this skill must never run, even as a "helpful" continuation
      branch protection — the merge would be blocked anyway; check via `gh`).
 1. **Ship** — invoke the `pr` skill. It owns branch policy, dry gates, the change
    review, and the draft-PR contract. A dry-gate failure, a partial review, a
-   finding that verification leaves unresolved, a finding that remains after the
-   re-review, or a finding that needs a human decision stops the whole flow there.
+   finding or a check that verification leaves unresolved, a finding that remains
+   after the re-review, or a finding that needs a human decision stops the whole flow there.
 2. **Ready** — `gh pr ready` (drafts can't merge, and some CI skips them).
 3. **Watch** — `gh pr checks --watch` (re-run on command timeout; state is
    re-entrant).

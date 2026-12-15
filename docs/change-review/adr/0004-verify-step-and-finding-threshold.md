@@ -9,7 +9,7 @@ read_when:
 
 # A verify step and a finding threshold
 
-Status: proposed, 2026-12-15. Amends
+Status: accepted, 2026-12-15. Amends
 [notes and a single re-review](0003-notes-and-single-re-review.md): how a note is
 handled, the test that separates a finding from a note, and the prose lens.
 
@@ -50,14 +50,15 @@ After:
 - **The report shows the filter.** A `Verify:` line counts the findings raised,
   confirmed, refuted, non-material, and unresolved. Every finding keeps its line. A
   refuted high finding carries its counterevidence.
-- 💡 **Notes are reported, not applied.** Notes stay on, at most five per lens. The
+- **Notes are reported, not applied.** Notes stay on, at most five per lens. The
   main agent copies them to the report and applies one only when the human asks.
-- 💡 **The prose lens checks claims.** It reports a claim that is false or misleading
+- **The prose lens checks claims.** It reports a claim that is false or misleading
   for the intended reader. It no longer reads the `unslop` skill, and the packet no
   longer carries that file. A style pass is a modifying check before the snapshot,
   run only when the human asks.
 
-Unchanged: the candidate as two git objects, the five lenses and when each applies,
+Unchanged: the candidate as two git objects, the five lenses (the prose lens now
+applies without the `unslop` skill), when the other four apply,
 the reviewer count, the model tiers, the agent definitions, the single automatic
 re-review, and the rule that a review closes on a tree.
 
@@ -69,8 +70,9 @@ re-review, and the rule that a review closes on a tree.
   named step with four outcomes makes the check a thing that can be done wrong
   visibly.
 - **"Would the author stop the commit?" asks for a judgment, not for evidence.**
-  Reachability was a rule of the correctness lens only. The other lenses could
-  return a true statement about a path that no supported user reaches.
+  Only the correctness and reproducibility lenses asked for the path or the
+  environment that meets the defect. The other lenses could return a true statement
+  about a path that no supported user reaches.
 - **Questions were lost.** The correctness lens sends a defect that only a run can
   establish to *Questions*. Neither the decide step nor the report template named
   that section, so the least certain and possibly most serious items had no owner.
@@ -121,8 +123,8 @@ re-review, and the rule that a review closes on a tree.
   says so.
 - A review with findings costs the main agent more work before the first edit. The
   cost is in the main context, not in a dispatch.
-- `pr` and `yolo-ship` pause in one more case: a finding that verification leaves
-  unresolved.
+- `pr` and `yolo-ship` pause in one more case: a finding or a check that
+  verification leaves unresolved.
 - The verify count is the first number this skill records about its own precision.
   It is in the report at the end of a run, which the session does not keep; nothing
   stores or aggregates it yet.
