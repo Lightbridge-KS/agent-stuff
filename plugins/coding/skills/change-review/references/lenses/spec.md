@@ -6,7 +6,9 @@ Report three kinds of finding:
 
 - **Missing** — a requirement the spec states that the candidate omits or covers in
   part.
-- **Unrequested** — behaviour in the candidate that the spec did not ask for.
+- **Unrequested** — a capability, side effect, dependency, or constraint that a
+  user can observe and that extends or contradicts the approved scope. An
+  implementation choice on which the spec is silent is not a defect.
 - **Wrong** — a requirement that looks implemented but does not behave as the spec
   says.
 

@@ -3,7 +3,8 @@
 Does the candidate do what it intends, without breaking what it touches?
 
 - Follow each changed behaviour to its callers and consumers in the candidate tree. A
-  changed interface with an unchanged caller is the common miss.
+  changed interface with an unchanged caller is the common miss. Before the claim
+  that an input reaches the changed code, check the guards before it.
 - Include failure paths the change adds or alters, and tests that can no longer fail
   or no longer exercise the changed behaviour.
 - Instruction files (skills, agent definitions, prompts) are behaviour: look for

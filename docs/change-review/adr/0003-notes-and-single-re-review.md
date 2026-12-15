@@ -13,6 +13,10 @@ Status: accepted, 2026-12-10. Supersedes
 [review modes and a re-review round cap](0002-review-modes-and-round-cap.md). Amends
 the reviewer scaling and the finding schema of the
 [lens-based reviewer](0001-lens-based-reviewer.md).
+Amendment proposed 2026-12-15 by
+[a verify step and a finding threshold](0004-verify-step-and-finding-threshold.md):
+notes are reported and not applied, four tests replace the one test, and the prose
+lens checks claims.
 
 ## Change
 

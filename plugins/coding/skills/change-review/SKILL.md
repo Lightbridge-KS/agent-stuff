@@ -2,20 +2,24 @@
 name: change-review
 description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code and Codex."
 metadata:
-  version: "2026-12-10"
+  version: "2026-12-15"
 ---
 
 # Change review
 
-An independent read of an immutable candidate. Reviewers inspect and report. The main
-agent decides, fixes, verifies, and delivers. A review authorizes nothing: not a
-commit, not a push.
+Reviewers inspect an immutable candidate and report potential defects. The main
+agent verifies them, decides, fixes, and delivers. A review authorizes nothing: not
+a commit, not a push.
+
+Search broadly. Verify skeptically. Report selectively. A review is not a second
+implementation phase: it keeps the approved intent and scope, and a clean review
+needs no suggestions.
 
 Scope: maintained code and durable repository documentation. Scratch spikes, toys,
 and playground work are out unless the caller asks.
 
-The flow: candidate → plan → dispatch → collect → decide → at most one re-review →
-report.
+The flow: candidate → plan → dispatch → collect → verify → decide → at most one
+re-review → report.
 
 ## 1. Candidate
 
@@ -28,7 +32,9 @@ working tree or the index.
 | Branch, or "since X" | `git merge-base <X> HEAD` | `HEAD^{tree}` |
 | Pull request N | merge-base of the PR base and the fetched PR head | `<head>^{tree}` |
 
-- Run modifying checks (formatters, lint fixes) before the snapshot.
+- Run modifying checks (formatters, lint fixes) before the snapshot. A style pass on
+  prose (the `unslop` skill) is a modifying check: run it only when the human asks,
+  and finish it before the snapshot.
 - Staged work: stage only the intended files or hunks, new files included. Keep
   unrelated staged and unstaged work; isolate the candidate without discarding it.
 - An empty tree: `git hash-object -w -t tree --stdin` with empty stdin.
@@ -46,14 +52,15 @@ working tree or the index.
 | reproducibility | always, within the scope above | [reproducibility](references/lenses/reproducibility.md) |
 | spec | a spec source resolves | [spec](references/lenses/spec.md) |
 | standards | the repository documents how code or docs are written | [standards](references/lenses/standards.md) |
-| prose | the change adds or edits human-facing prose, and the `unslop` skill is installed | [prose](references/lenses/prose.md) |
+| prose | the change adds or edits human-facing prose | [prose](references/lenses/prose.md) |
 
 - **Documentation-only** means no changed file is executed, parsed by a machine, or
   loaded as agent instructions. Skill files, agent definitions, `AGENTS.md`,
   configuration, and CI files are not documentation-only.
-- **Human-facing prose** is what the *Scope* section of the `unslop` skill says it
-  is: documents whose first reader is a person. `unslop` ships in another plugin;
-  when it is not installed, skip the lens as `unslop skill not available`.
+- **Human-facing prose** is a document whose first reader is a person: a README, a
+  guide, a design or requirements document, a decision record, release notes. Text
+  that an agent loads as instructions and working records (trackers, plans,
+  handoffs) are out. The prose lens checks what the text claims, not how it reads.
 - **Spec source**, first match: issue or ticket references in the branch name or
   commit messages; a path or text the caller passes; a requirements document or
   tracker milestone that names this work; an approved plan the caller holds. Fetch
@@ -99,11 +106,10 @@ Lenses:
 Lens inputs:
 - reproducibility: <absolute paths to the reproducible-codebase and write-for-the-clone skill files>
 - reproducibility relaxation: <the declaration, quoted, and its source>
-- prose: <absolute path to the unslop skill file>
 - spec: <the spec text, or its path>
 Re-review only:
 - Previous candidate: <tree ID>
-- Prior findings: <id — disposition>, one line each
+- Prior findings: <id — file:line — defect — outcome, and the disposition when confirmed; the counterevidence when refuted; the failed test when non-material>, one line each
 ```
 
 - Never supply your conclusions about why the change is correct.
@@ -124,59 +130,109 @@ When dispatch fails, never substitute a fork, a different agent, or your own rev
 A return is complete only when its coverage says complete, its IDs match the packet,
 and it has one section for each assigned lens. Otherwise re-dispatch the missing lens
 once on the same candidate. If it is still missing, the review is partial: handle
-what returned and report the gap. A re-review (§6) does not complete a partial review.
+what returned and report the gap. A re-review (§7) does not complete a partial review.
 
-Keep results under their lens. Do not merge or rerank across lenses — a change can
-pass one and fail another.
+Keep the coverage of each lens apart — a change can pass one and fail another.
 
-## 5. Decide
+## 5. Verify
 
-The reviewer returns two kinds of item. Its contract defines them.
+Verify before any edit. The main agent wrote the candidate, so it does two things
+badly by default: it defends the candidate, or it fixes a finding without reading
+it. Do neither. Try to disprove each finding against the supplied trees, with the
+[finding threshold](references/reviewer-contract.md#finding-threshold) of the
+reviewer contract:
 
-**Findings** have an impact of high or medium: someone fails or is misled if the
-candidate ships. Check each finding against evidence, then record one disposition:
+- Trace the path the finding names: the caller, the guards before the changed code,
+  the handling after it.
+- Compare with the base: did the candidate introduce, worsen, or expose the defect?
+- Check the approved scope, the supported environments, and the rule the finding
+  cites.
+- A passing test suite alone refutes nothing.
 
-- **fixed**;
-- **dismissed** — with the evidence that refutes it;
+Record one outcome for each finding:
+
+- **confirmed** — it passes the threshold. Go to §6.
+- **refuted** — the evidence contradicts it. Record the counterevidence.
+- **non-material** — it is true, but it fails a test of the threshold. Record which
+  test.
+- **unresolved** — a credible risk rests on a fact that no available check settles.
+  Record the missing fact and the check that would settle it. Pause before the
+  commit. Do not edit on speculation.
+
+Never record a confirmed defect as refuted or non-material to avoid the re-review.
+The report shows every outcome, so the human can check the call.
+
+Group findings that share one cause and one correction into one finding, across
+lenses and reviewers. Keep every location and every ID.
+
+**Questions.** The reviewer cannot execute; the main agent can. Handle each item of
+*Questions and limitations*:
+
+- **A check that needs execution:** run the smallest check that settles it, against
+  an export of the reviewed candidate when the working tree differs from it. A
+  defect that the check shows is a confirmed finding with the next ID of its lens.
+  A check that cannot run here leaves the item unresolved.
+- **A change of standard:** copy it to the *Standards changed* line of the report,
+  where the human reads it.
+- **An instance accepted by declaration:** it needs no action.
+- **An open decision:** it goes to *Unresolved* in the report.
+
+Of these, only a check that stays unresolved pauses the caller.
+
+## 6. Decide
+
+Record one disposition for each confirmed finding:
+
+- **fixed** — the smallest correction, inside the approved scope;
 - **deferred** — with the reason and where it is tracked;
-- **human decision needed** — the choice needs judgment the human owns.
+- **human decision needed** — the choice needs judgment the human owns. A fix that
+  changes the approved scope, a requirement, or the design is one.
 
-A finding is input, not an order. Routine fixes need no approval.
+A finding is input, not an order. Routine fixes need no approval. Add no unrelated
+cleanup.
 
-**Notes** are one line each: true, but nobody fails if the candidate ships. Apply
-the ones that are right and cheap, and leave the rest. A note needs no evidence
-check and no disposition.
+**Fix every instance.** Before the new snapshot, search the candidate for the same
+failure mechanism — the same wrong statement in another file, the same unguarded
+call in another path — and apply the correction to each instance. Then read the
+correction itself for a defect of its own. A fix in one place of three produces the
+same finding in the next review.
 
-- Keep a note fix to the correction that the note names.
-- A note that would make someone fail is a finding: handle it as one.
-- Never turn a finding into a note to avoid the re-review.
+**Notes** are one line each: true, but nobody fails if the candidate ships. Copy
+them to the report. Do not apply a note unless the human asks: a note fix is an
+edit that no review reads.
 
-On a standalone review, report the findings with proposed dispositions and the
-notes, and change nothing unless asked.
+- A note that passes the finding threshold is a finding: verify it as one.
+- A note fix that the human asks for after the review is a change after the last
+  review (§7).
 
-## 6. Re-review
+On a standalone review, report the findings with their outcomes and proposed
+dispositions, and the notes, and change nothing unless asked.
+
+## 7. Re-review
 
 One rule: a fixed finding gets one automatic re-review. Nothing else leads to one.
 
-**No finding was fixed.** Close. The closing tree is the reviewed candidate, plus
-any note fixes.
+**No finding was fixed.** Close on the reviewed candidate. An unresolved outcome or
+a human decision still pauses the caller.
 
-**A finding was fixed.** Make every fix first, note fixes included. Run the
-modifying checks, capture the new candidate as in §1, and dispatch once:
+**A finding was fixed.** Make every fix first. Run the modifying checks, capture the
+new candidate as in §1, and dispatch once:
 
 - one reviewer with every assigned lens, on the same model tier as the first review;
-- the same packet with the new candidate ID and the *Re-review only* lines.
+- the same packet with the new candidate ID and the *Re-review only* lines. List
+  every prior finding, the refuted and non-material ones included.
 
-The reviewer confirms each fix, applies every lens to the difference between the two
-candidates, and returns no notes. Check each new finding against evidence as in §5;
-one that is dismissed with evidence does not stand. Then:
+The reviewer confirms each fix at every location, applies every lens to the
+difference between the two candidates, and returns no notes. It returns a refuted or
+non-material finding again only when the recorded reason does not hold in the
+candidate. Verify each new or returned finding as in §5; one that is refuted or
+non-material does not stand. Then:
 
-- **Every fix is confirmed and no new finding stands:** close on the re-reviewed
-  candidate.
-- **A fix is not confirmed, or a new finding stands:** stop. Do not fix it: no
-  review would cover that fix. Report the re-reviewed candidate and each remaining
-  finding. The human defers the finding or authorizes one more fix-and-review
-  round, which follows this same step.
+- **Every fix is confirmed, no new finding stands, and nothing is unresolved:**
+  close on the re-reviewed candidate.
+- **Otherwise:** stop. Do not fix it: no review would cover that fix. Report the
+  re-reviewed candidate and each remaining finding. The human defers the finding or
+  authorizes one more fix-and-review round, which follows this same step.
 
 The automatic re-review runs once per change, whatever it returns. A §4 retry of a
 missing lens on the same candidate is not a second re-review.
@@ -192,10 +248,19 @@ Change review: <complete | partial: what is missing | not reviewed: reason>
 Trees: base <ID>; reviewed <ID>; closing <same | ID, and what changed after the review>
 Plan: <1 | 2> reviewers, <reason>; lenses <run>; skipped <lens: reason>; re-review <no | yes>
 Relaxation: <the declaration passed in the packet, with its source>
-Findings: <id — impact — disposition>, one line each, or `none`
-Notes: <n> applied; left: <the note line>, one line each, or `none`
-Unresolved: <what the human must decide>, or `none`
+Standards changed: <file — the rule the candidate adds, removes, or rewrites>
+Verify: <n> raised; <n> confirmed, <n> refuted, <n> non-material, <n> unresolved
+Findings: <id — impact — outcome or disposition>, one line each, or `none`
+Notes: <the note line>, one line each, or `none`
+Unresolved: <what the human must decide, or the fact that is missing>, or `none`
 ```
 
-Leave out the *Relaxation* line when the packet had none. Keep tests and review
-apart. Complete describes coverage, not the absence of defects.
+- Lead with what the human must act on: put the *Unresolved* line first when it is
+  not `none`.
+- A finding line names the outcome when it is refuted, non-material, or unresolved,
+  and the disposition when it is confirmed. A refuted **high** finding carries its
+  counterevidence in the line. A non-material finding names the test it failed.
+- Leave out the *Relaxation* and *Standards changed* lines when there is nothing to
+  put in them.
+- Keep tests and review apart. Complete describes coverage, not the absence of
+  defects.
