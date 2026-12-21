@@ -2,14 +2,14 @@
 name: yolo-ship
 description: "Autonomous git workflow for low-risk work: commit → push → PR → watch CI → fix if red → merge when green → switch-pull-prune. OPT-IN ONLY: invoke only when the user explicitly says 'yolo ship' or /yolo-ship in the current turn — never self-select, never chain from another task."
 metadata:
-  version: "2026-12-15"
+  version: "2026-12-21"
 ---
 
 # YOLO Ship
 
 Land the working tree on the base branch autonomously: wrap `pr` and
-`switch-pull-prune` around a ready → watch-CI → merge core. Every phase is observable
-from `git`/`gh` state, so re-invoking resumes where it left off — never restarts.
+`switch-pull-prune` around a ready → watch-CI → merge core. Resume from `git`,
+`gh` and the session or handoff record. Preserve attempts already spent.
 
 ## Opt-in gate
 
@@ -24,10 +24,10 @@ Absent that trigger, this skill must never run, even as a "helpful" continuation
    run `pr` only and report why the YOLO path stopped.
    - Never against protected branches (`release/*`, or a base with required-review
      branch protection — the merge would be blocked anyway; check via `gh`).
-1. **Ship** — invoke the `pr` skill. It owns branch policy, dry gates, the change
-   review, and the draft-PR contract. A dry-gate failure, a partial review, a
-   finding or a check that verification leaves unresolved, a finding that remains
-   after the re-review, or a finding that needs a human decision stops the whole flow there.
+1. **Ship** — invoke `pr` for branch policy, dry gates, review and the draft PR.
+   Follow its stop or proceed decision here and during CI fixes. On a review
+   pause, stop the whole flow and pass on the diagnosis from `change-review`.
+   Resume the same review with its remaining budgets before advancing.
 2. **Ready** — `gh pr ready` (drafts can't merge, and some CI skips them).
 3. **Watch** — `gh pr checks --watch` (re-run on command timeout; state is
    re-entrant).
@@ -39,7 +39,8 @@ Absent that trigger, this skill must never run, even as a "helpful" continuation
      test or fixture updates, manifest/config sync. Anything touching logic or design
      intent → stop and report instead — that needs the human.
    - Each attempt: fix → commit and push under the `pr` policy, the change review of
-     the new candidate included → re-watch. **Max 3 attempts.**
+     the new candidate included → re-watch. **Max 3 CI fix attempts.** Count
+     these separately from correction cycles inside each change review.
    - The same check failing with the same error twice → treat as flaky or
      environmental: stop, don't spin.
 5. **Merge** — `gh pr merge --merge` (merge commit). No `--delete-branch` — pruning

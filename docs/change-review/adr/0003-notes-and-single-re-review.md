@@ -1,5 +1,5 @@
 ---
-summary: Remove the review modes and the impact-based round cap of change-review. A minor item becomes a one-line note with no disposition, a fixed finding gets one re-review, and at most two reviewers run.
+summary: Remove review modes and the impact-based cap. ADR 0004 revises notes and ADR 0005 replaces the single re-review with bounded correction cycles.
 read_when:
   - changing how the change-review skill handles minor items, impact levels, or the re-review step
   - asking why change-review has no strict or casual mode, or no low impact
@@ -17,6 +17,8 @@ Amended 2026-12-15 by
 [a verify step and a finding threshold](0004-verify-step-and-finding-threshold.md):
 notes are reported and not applied, four tests replace the one test, and the prose
 lens checks claims.
+Amended 2026-12-21 by [bounded corrections](0005-bounded-correction.md),
+which replaces the single re-review limit and the callers' stop rules.
 
 ## Change
 
