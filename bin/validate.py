@@ -13,6 +13,7 @@ On top of that, this validator checks:
   * `.claude-plugin/marketplace.json` is well-formed,
   * every `plugins[].source` resolves to a dir with `.claude-plugin/plugin.json`,
   * each `plugin.json` is valid JSON whose `name` matches its marketplace entry,
+  * workflow-map links its guides and their skill keys exist in this content tree,
   * native subagents (`plugins/<domain>/agents/<name>.md|toml`) have a `name`
     matching the filename stem, a non-empty `description`, format-specific model
     settings and required instructions, no collision with harness built-ins or any
@@ -44,14 +45,19 @@ import re
 import sys
 import tomllib
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from typing import TypeGuard
 
 import yaml
 
-# The profile loader is shared with the installer (one loader, one error set); it
-# lives in bin/install.py, which has no dependencies, so the import is safe here.
+# Use the installer's skill catalog and profile rules for the selected content root.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from install import PROFILES_FILE, load_profiles, load_targets  # noqa: E402
+from install import (  # noqa: E402
+    PROFILES_FILE,
+    available_skills,
+    load_profiles,
+    load_targets,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -150,7 +156,7 @@ def parse_frontmatter(text: str) -> dict:
     return data
 
 
-def non_empty_str(value) -> bool:
+def non_empty_str(value: object) -> TypeGuard[str]:
     return isinstance(value, str) and bool(value.strip())
 
 
@@ -164,7 +170,7 @@ def validate_skill(path: Path, repo: Repo) -> list[str]:
         data = parse_frontmatter(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
         return [f"{rel}: invalid YAML: {exc}"]
-    except ValueError as exc:
+    except (OSError, ValueError) as exc:
         return [f"{rel}: {exc}"]
 
     name = data.get("name")
@@ -183,11 +189,68 @@ def validate_skill(path: Path, repo: Repo) -> list[str]:
         print(f"warning: {rel}: no metadata.version (recommended)", file=sys.stderr)
 
     for md in sorted(path.parent.rglob("*.md")):
-        body = md.read_text(encoding="utf-8")
+        try:
+            body = md.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            errors.append(f"{repo.rel(md)}: {exc}")
+            continue
         for tag in TOOL_CALL_ARTIFACTS:
             if tag in body:
                 errors.append(f"{repo.rel(md)}: contains tool-call artifact '{tag}'")
 
+    return errors
+
+
+def local_markdown_links(text: str) -> list[str]:
+    """Extract local Markdown paths from the map's inline links, ignoring fragments."""
+    return [
+        target
+        for target in re.findall(
+            r"\]\(([^)#\n]+\.md)(?:#[^)\n]*)?\)", text, re.IGNORECASE
+        )
+        if "://" not in target
+    ]
+
+
+def validate_workflow_map(folder: Path, skill_keys: set[str], repo: Repo) -> list[str]:
+    """Check the guide index and the domain/name references in its Markdown guides."""
+    index = folder / "SKILL.md"
+    # Match the archive's case-sensitive names, even on Windows.
+    links = {
+        PurePosixPath(target)
+        for target in local_markdown_links(index.read_text(encoding="utf-8"))
+    }
+    # A literal parent in a glob can mask a case-only directory rename.
+    # Enumerate both components as stored, just as the packager does.
+    guides = {
+        PurePosixPath(p.relative_to(folder).as_posix())
+        for p in folder.glob("*/*")
+        if p.parent.name == "references" and p.suffix == ".md" and p.is_file()
+    }
+    errors: list[str] = []
+    if not links:
+        errors.append(f"{repo.rel(index)}: no workflow guides linked")
+    for relative in sorted(links - guides):
+        errors.append(f"{repo.rel(folder / relative)}: missing workflow guide")
+    for relative in sorted(guides - links):
+        errors.append(f"{repo.rel(folder / relative)}: not linked from SKILL.md")
+
+    # The guides reserve single-line code spans for local skill keys. Native
+    # actions and optional providers are prose, independent of this install.
+    for relative in sorted(guides):
+        path = folder / relative
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            location = f"{repo.rel(path)}:{number}"
+            for target in local_markdown_links(line):
+                if relative.parent / target not in guides:
+                    errors.append(f"{location}: missing workflow guide: {target}")
+            parts = line.split("`")
+            if len(parts) % 2 == 0:
+                errors.append(f"{location}: unclosed skill route")
+                continue
+            for key in parts[1::2]:
+                if key not in skill_keys:
+                    errors.append(f"{location}: unknown skill route: {key}")
     return errors
 
 
@@ -295,7 +358,7 @@ def validate_codex_agent(path: Path, repo: Repo) -> list[str]:
 
 
 def validate_subagent_names(
-    agent_files: list[Path], skill_files: list[Path], repo: Repo
+    agent_files: list[Path], skill_keys: set[str], repo: Repo
 ) -> list[str]:
     """Cross-file checks: unique subagent names, no `<domain>/<name>` clash with skills."""
     errors: list[str] = []
@@ -311,7 +374,6 @@ def validate_subagent_names(
                 "the installer flattens all subagents into one directory"
             )
 
-    skill_keys = {f"{p.parent.parent.parent.name}/{p.parent.name}" for p in skill_files}
     for path in agent_files:
         key = f"{path.parent.parent.name}/{path.stem}"
         if key in skill_keys:
@@ -599,7 +661,7 @@ def validate_domain_manifests(repo: Repo) -> list[str]:
     return errors
 
 
-def validate_profiles(skill_files: list[Path], repo: Repo) -> list[str]:
+def validate_profiles(skill_keys: set[str], repo: Repo) -> list[str]:
     """`<root>/profiles.toml`, if present: known targets, well-formed blocks, live patterns.
 
     Targets come from this repo's bin/targets.toml (machinery), the profile from the
@@ -607,7 +669,6 @@ def validate_profiles(skill_files: list[Path], repo: Repo) -> list[str]:
     """
     if not (repo.root / PROFILES_FILE).is_file():
         return []
-    skill_keys = {f"{p.parent.parent.parent.name}/{p.parent.name}" for p in skill_files}
     _, errors = load_profiles(repo.root, list(load_targets()), skill_keys)
     return errors
 
@@ -662,8 +723,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo = Repo(root=args.root.expanduser().resolve())
 
-    skill_files = sorted(repo.plugins.glob("*/skills/*/SKILL.md"))
-    if not skill_files:
+    skills = available_skills(repo.plugins)
+    if not skills:
         print(
             f"No plugins/*/skills/*/SKILL.md files found under {repo.root}.",
             file=sys.stderr,
@@ -679,10 +740,16 @@ def main(argv: list[str] | None = None) -> int:
     # marketplace-driven checks are replaced by a direct walk of the domain manifests.
     content_mode = not repo.marketplace.is_file()
 
-    errors = [err for path in skill_files for err in validate_skill(path, repo)]
+    skill_keys = set(skills)
+    errors: list[str] = []
+    for key, folder in skills.items():
+        skill_errors = validate_skill(folder / "SKILL.md", repo)
+        errors += skill_errors
+        if key == "experiment/workflow-map" and not skill_errors:
+            errors += validate_workflow_map(folder, skill_keys, repo)
     errors += [err for path in agent_files for err in validate_subagent(path, repo)]
-    errors += validate_subagent_names(agent_files, skill_files, repo)
-    errors += validate_profiles(skill_files, repo)
+    errors += validate_subagent_names(agent_files, skill_keys, repo)
+    errors += validate_profiles(skill_keys, repo)
     if content_mode:
         errors += validate_domain_manifests(repo)
     else:
@@ -702,7 +769,7 @@ def main(argv: list[str] | None = None) -> int:
     mode = "domain manifests (content mode)" if content_mode else "plugin manifests"
     profile_note = f", {PROFILES_FILE}" if (repo.root / PROFILES_FILE).is_file() else ""
     print(
-        f"validated {len(skill_files)} skills, {len(agent_files)} subagents, "
+        f"validated {len(skills)} skills, {len(agent_files)} subagents, "
         f"{mode}{profile_note}, and scripts/hooks contracts"
     )
     return 0

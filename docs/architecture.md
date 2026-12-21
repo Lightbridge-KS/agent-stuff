@@ -153,10 +153,27 @@ Adding a domain = a new `plugins/<domain>/.claude-plugin/plugin.json` + an entry
 | `description` | yes      | Router trigger — when should the agent load this skill? |
 | `metadata`    | no       | Free-form map; `version: "YYYY-MM-DD"` recommended.    |
 
-Claude Code itself only requires `description`; we additionally enforce `name == folder`
-so the marketplace and `uv` installer agree on identity. `validate_skills.py` enforces the
-machine-checkable half; `CLAUDE.md` carries the human half (no secrets, no PHI, terse
-operational bodies).
+Claude Code itself only requires `description`. [The validator](../bin/validate.py)
+also enforces `name == folder` so the marketplace and installer agree on identity.
+[The editing guide](../AGENTS.md) covers the rules that require judgment.
+
+### Workflow recommendations
+
+[Workflow map](../plugins/experiment/skills/workflow-map/SKILL.md) records
+decisions between workflows. When a change affects a choice, update the
+relevant guide. Keep procedures in their owning skills. The map checks the
+current installation at lookup time because profiles, plugins and project
+skills vary.
+
+Link each guide from the entry point as `[Label](references/name.md)` and
+from another guide as `[Label](name.md)`. In the guides, reserve single-line
+backtick spans for skill keys in this content tree, such as `coding/pr`.
+Describe native actions and optional providers in plain prose.
+
+From the repo root, `uv run bin/validate.py` checks for missing or unlinked
+guides and resolves each key against the installer's catalog for the selected
+root. The [behavioral review cases](workflow-map/progress/v1.md) cover
+choices that a name check cannot judge.
 
 ## Distribution model
 

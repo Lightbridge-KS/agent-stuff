@@ -12,6 +12,7 @@ The load-bearing claims, each pinned by a test:
     marketplace hard-fail checks are replaced by a direct walk of
     `plugins/*/.claude-plugin/plugin.json` (present, valid JSON, name == domain);
   - the skill contract is still enforced under --root;
+  - workflow-map links and skill keys resolve within the selected content tree;
   - foreign-root display paths never crash (`relative_to` raises ValueError on
     paths outside the validator's own repo — the trap that forced the Repo object);
   - exit codes: 0 green, 1 problems, and stderr never shows a traceback.
@@ -129,6 +130,129 @@ class ValidateCase(unittest.TestCase):
         self.assert_no_traceback(proc)
         self.assertEqual(proc.returncode, 1)
         self.assertIn("must match folder name 'renamed'", proc.stderr)
+
+    # ── workflow-map in a relocated content tree ────────────────────────────
+
+    def workflow_tree(self) -> tuple[Path, Path]:
+        root = make_tree(self.base)
+        make_tree(self.base, "experiment", "workflow-map")
+        folder = root / "plugins/experiment/skills/workflow-map"
+        with (folder / "SKILL.md").open("a", encoding="utf-8") as index:
+            index.write("[Choose](references/choose.md)\n")
+        guide = folder / "references/choose.md"
+        guide.parent.mkdir()
+        guide.write_text("Try `demo/sample`.\n", encoding="utf-8")
+        return root, guide
+
+    def test_workflow_map_rules_do_not_apply_to_another_domain(self) -> None:
+        root = make_tree(self.base, "custom", "workflow-map")
+        proc = run_validate("--root", str(root))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_invalid_workflow_markdown_reports_the_file_and_continues(self) -> None:
+        root, guide = self.workflow_tree()
+        other = make_tree(self.base, "zebra", "later") / "plugins/zebra/skills/later"
+        (other / "SKILL.md").write_text("# No frontmatter\n", encoding="utf-8")
+        for path in (guide.parent.parent / "SKILL.md", guide):
+            with self.subTest(path=path.name):
+                text = path.read_text(encoding="utf-8")
+                path.write_text(text, encoding="utf-16")
+                proc = run_validate("--root", str(root))
+                path.write_text(text, encoding="utf-8")
+                self.assert_no_traceback(proc)
+                self.assertEqual(proc.returncode, 1)
+                self.assertIn(str(path.relative_to(root)), proc.stderr)
+                self.assertIn("missing YAML frontmatter", proc.stderr)
+
+    def test_workflow_routes_use_the_selected_tree_and_domain(self) -> None:
+        root, guide = self.workflow_tree()
+        proc = run_validate("--root", str(root))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+        # The first target exists in this repo only. The second has the right
+        # bare name in the fixture, but in a different domain.
+        guide.write_text(
+            "# Choices\nTry `coding/pr` or `other/sample`.\n", encoding="utf-8"
+        )
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        for key in ("coding/pr", "other/sample"):
+            self.assertIn(f"choose.md:2: unknown skill route: {key}", proc.stderr)
+
+    def test_workflow_guide_rename_requires_updating_the_link(self) -> None:
+        root, guide = self.workflow_tree()
+        guide.rename(guide.with_name("renamed.md"))
+        with (guide.parent.parent / "SKILL.md").open("a", encoding="utf-8") as index:
+            index.write("[Missing](references/missing/sub.md#topic)\n")
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("choose.md: missing", proc.stderr)
+        self.assertIn("renamed.md: not linked", proc.stderr)
+        self.assertIn("sub.md: missing", proc.stderr)
+
+    def test_workflow_links_match_the_case_in_the_archive(self) -> None:
+        root, guide = self.workflow_tree()
+        index = guide.parent.parent / "SKILL.md"
+        original = index.read_text(encoding="utf-8")
+        index.write_text(
+            original + "[Wrong case](references/Choose.md)\n", encoding="utf-8"
+        )
+        guide.write_text(
+            "[Wrong case](Choose.md)\n[Extension](choose.MD)\n", encoding="utf-8"
+        )
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("Choose.md: missing workflow guide", proc.stderr)
+        self.assertIn("choose.md:1: missing workflow guide: Choose.md", proc.stderr)
+        self.assertIn("choose.md:2: missing workflow guide: choose.MD", proc.stderr)
+
+        # A case-insensitive host still needs the exact directory name in the ZIP.
+        index.write_text(original, encoding="utf-8")
+        guide.write_text("Try `demo/sample`.\n", encoding="utf-8")
+        temporary = guide.parent.rename(index.parent / "holding")
+        temporary.rename(index.parent / "References")
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("choose.md: missing workflow guide", proc.stderr)
+
+    def test_workflow_switch_to_a_missing_guide(self) -> None:
+        root, guide = self.workflow_tree()
+        guide.write_text(
+            "Try `demo/sample`, then [review](review.md).\n"
+            "[Wrong level](references/choose.md)\n"
+            "[Another guide](./gone.md#topic)\n"
+            "[External](https://example.org/reference.md)\n",
+            encoding="utf-8",
+        )
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("choose.md:1: missing workflow guide: review.md", proc.stderr)
+        self.assertIn(
+            "choose.md:2: missing workflow guide: references/choose.md", proc.stderr
+        )
+        self.assertIn("choose.md:3: missing workflow guide: ./gone.md", proc.stderr)
+        self.assertNotIn("example.org", proc.stderr)
+
+    def test_workflow_routes_require_complete_qualified_keys(self) -> None:
+        root, guide = self.workflow_tree()
+        guide.write_text("Use `sample`.\nOr `demo/sample.\n", encoding="utf-8")
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("choose.md:1: unknown skill route: sample", proc.stderr)
+        self.assertIn("choose.md:2: unclosed skill route", proc.stderr)
+
+    def test_workflow_map_requires_a_guide_even_if_none_exist(self) -> None:
+        root = make_tree(self.base, "experiment", "workflow-map")
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("SKILL.md: no workflow guides linked", proc.stderr)
 
     # ── profiles.toml at the content root ───────────────────────────────────
 

@@ -17,6 +17,18 @@ hooks/     Claude Code event hooks
 bin/       machinery: installer, validator, tests, and the agent-target registry
 ```
 
+## Choose a workflow
+
+Ask [workflow-map](plugins/experiment/skills/workflow-map/SKILL.md) when two
+skills seem to fit or the next step is unclear.
+
+> Which workflow fits a staged change I want reviewed but left uncommitted?
+> What changes if I want a draft PR later?
+
+The map checks which skills are available, explains when to switch and
+suggests a prompt. It leaves execution to the person asking. Installing
+the map alone adds only the map and its guides.
+
 ## Install skills
 
 Requires [`uv`](https://docs.astral.sh/uv/):
@@ -51,6 +63,7 @@ uv run bin/install.py --claude --codex --pi    # several at once
 uv run bin/install.py --target ~/some/dir      # a custom directory
 
 uv run bin/install.py --claude coding/c4-architect   # one skill
+uv run bin/install.py --codex experiment/workflow-map
 uv run bin/install.py --claude --domain radiology    # a whole domain
 ```
 
