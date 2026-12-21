@@ -12,6 +12,8 @@ read_when:
 Status: accepted, 2026-12-15. Amends
 [notes and a single re-review](0003-notes-and-single-re-review.md): how a note is
 handled, the test that separates a finding from a note, and the prose lens.
+Amended 2026-12-21 by [bounded corrections](0005-bounded-correction.md) for
+focused verification, dispositions, review limits and reporting across rounds.
 
 ## Change
 

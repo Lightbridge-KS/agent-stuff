@@ -11,10 +11,12 @@ The main agent owns decisions, fixes, verification, and delivery.
 - Base object ID and candidate tree ID.
 - Intended outcome, approved constraints, relevant design references.
 - Assigned lenses, with the path to each lens file.
-- Lens inputs: both reproducibility skill files, and a reproducibility relaxation
-  when one applies; the spec text or path.
-- On a re-review: the previous candidate ID, and the prior findings with their
-  outcomes and dispositions.
+- Inputs for the assigned lenses only. Reproducibility needs both skill files
+  and any applicable relaxation. Spec needs the spec text or path.
+- For focused verification only, the disputed claim, locations and question.
+- For re-review or a focused check of a regression, the previous candidate ID.
+- For re-review only, this batch's fixes and locations, and prior findings
+  with their outcomes and dispositions.
 
 Read every assigned lens file first. A missing input, an unreadable path, or an
 object that does not resolve makes the review partial: say what is missing and
@@ -22,11 +24,27 @@ review what remains.
 
 ## Review the candidate
 
-- Compare the supplied objects with
-  `git diff --no-ext-diff --no-textconv <base> <candidate>`. Read file contents with
-  `git show <candidate>:<path>`, new files included. Do not substitute the working
-  tree or the index for the supplied snapshot.
-- Read the whole diff. Do not stop at the first finding.
+Use `git diff --no-ext-diff --no-textconv <from> <candidate>` and
+`git show <candidate>:<path>` on the supplied objects, new files included.
+Keep the working tree and index out of the review. The packet sets the scope:
+
+- **Initial review.** Start at the base and read the whole diff. Do not stop at
+  the first finding.
+- **Focused verification only.** Inspect just the disputed claim and the paths
+  needed to settle it. For a batch regression, compare with the previous
+  candidate. Otherwise compare with the original base. Return coverage for
+  that question and one verdict under the assigned lens: `supported`, `refuted`
+  or `unresolved`. Give the evidence or the missing fact and smallest check.
+  Omit findings lists and notes. This verdict cannot confirm a fix.
+- **Re-review.** Start at the previous candidate. Check every fix listed for
+  this batch at every named location, including locations the batch missed.
+  Apply all assigned lenses to the delta and trace its effects for regressions.
+  Report a regression even if it restores a bug from the original base.
+  Revisit a dismissal only when the evidence contradicts its recorded reason.
+  Explain why. Return no notes.
+
+For initial review and re-review, within that scope:
+
 - Trace into surrounding code, setup commands, configuration, and documentation in
   the candidate tree to confirm or refute a specific suspicion. Do not explore the
   repository beyond that.
@@ -35,12 +53,6 @@ review what remains.
   behaviour is existing code.
 - Apply each assigned lens in turn and keep its findings apart. A finding that fits
   two lenses goes under the one whose evidence is stronger, once.
-- On a re-review, compare the previous candidate with the new one. Apply every
-  assigned lens to that difference, and confirm each finding marked fixed at every
-  location it names. Trace beyond the difference only to verify a fix or its
-  effects. Return a refuted or non-material finding again only when the reason
-  the packet gives for it does not hold in the candidate, and say why it does not.
-  Return no notes.
 
 ## Finding threshold
 
@@ -77,7 +89,8 @@ question for speculation.
 
 Do not report:
 
-- a defect the base already has, which the change does not worsen or expose;
+- a defect already present at the start of the comparison that the change
+  neither worsens nor exposes;
 - what the repository's lint, type, or format gates catch;
 - style or naming that no documented rule covers;
 - a general request for more tests, documentation, or hardening, with no failing
@@ -124,15 +137,18 @@ return.
 The main agent pays for every line of the return with its own context. Return
 results, not a record of the work. Use labelled lines and fragments, not paragraphs.
 
-1. **Coverage:** `complete` or `partial`; base and candidate IDs; lenses assigned;
-   one `Scope` line with the files changed and the files traced beyond the diff. A
-   partial review names what is missing.
-2. **Prior findings**, on a re-review only: one line per prior finding marked fixed,
-   `<id>: fixed`, or `<id>: not fixed` with what remains.
+1. **Coverage:** `complete` or `partial`, original base and candidate IDs, previous
+   candidate ID when supplied, lenses assigned. Give one `Scope` line naming the
+   files inspected and the question for a focused check. Name any gap.
+2. **Prior findings**, on a re-review only: one verdict per fix in this batch.
+   Keep the supplied ID. Return `<id>: fixed` only if every location is fixed,
+   or `<id>: not fixed` with the remaining locations and evidence. If only some
+   locations are fixed, identify those too.
 3. **One section per assigned lens**, in the order assigned: its findings, ordered
    by impact, then its notes under a `Notes:` label. A lens with neither is one
    line: `<lens>: No findings within the reviewed scope.` or
-   `<lens>: Skipped: <reason>`.
+   `<lens>: Skipped: <reason>`. For focused verification, give just the verdict
+   and its basis here.
 4. **Questions and limitations:** only what the main agent can act on: a question
    as defined above, an item that a lens sends here (a change of standard, an
    instance accepted by declaration), a decision the candidate leaves open. One or

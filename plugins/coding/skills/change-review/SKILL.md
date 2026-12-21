@@ -2,7 +2,7 @@
 name: change-review
 description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code and Codex."
 metadata:
-  version: "2026-12-15"
+  version: "2026-12-21"
 ---
 
 # Change review
@@ -18,29 +18,49 @@ needs no suggestions.
 Scope: maintained code and durable repository documentation. Scratch spikes, toys,
 and playground work are out unless the caller asks.
 
-The flow: candidate → plan → dispatch → collect → verify → decide → at most one
-re-review → report.
+Candidate → plan → dispatch → collect → verify → decide → correct and re-review
+within the limits in §7 → report. On resume, recover the review record in §7 first.
 
 ## 1. Candidate
 
-Reduce the request to two git objects. Reviewers read those objects, never the
-working tree or the index.
+**Standalone review is read-only from the start.** Preserve working files,
+the active index and branch tips. Skip formatting, staging and fixes. Run any
+verification that can write files in a disposable export of the snapshot.
+
+**Standalone staged snapshot.** Git can rewrite the index cache and refresh
+split-index timestamps. Isolate both in a private temporary Git directory:
+
+1. Resolve the index and object store with `git rev-parse --path-format=absolute
+   --git-path index --git-path objects`, the Git directory with
+   `git rev-parse --absolute-git-dir` and the format with
+   `git rev-parse --show-object-format=storage`.
+2. In a subprocess with repository overrides cleared (`git rev-parse --local-env-vars`),
+   run `git init --bare --object-format=<format> <temp>`. Copy the active index
+   to `<temp>/index` and any `sharedindex.<hash>` files from the Git directory
+   or beside the index into `<temp>`. Use real copies. An absent index stays absent.
+3. In that same clean environment run `git write-tree` with `GIT_DIR` set to
+   the absolute temporary directory and `GIT_OBJECT_DIRECTORY` to the original
+   object store so reviewers can read the tree. Keep its ID and remove the
+   temporary directory. Pause on any failure.
+
+**For authorized implementation**, run modifying checks (formatters, lint
+fixes) before the snapshot. Run a prose style pass (`unslop`) only on explicit
+request. Stage only the intended files or hunks, including new files. Isolate
+the candidate while preserving unrelated staged and unstaged work.
+
+Identify the base and initial candidate below. Reviewers inspect only the
+supplied Git objects, never the working tree or the index.
 
 | Request | Base | Candidate |
 |---|---|---|
-| Staged work (a commit about to be made) | `HEAD`; an empty tree for an initial commit; for an amend, the parent of the commit being replaced | `git write-tree` |
+| Staged work | `HEAD`; an empty tree for an initial commit; for an amend, the parent of the commit being replaced | `git write-tree` (use the isolated snapshot above for standalone review) |
 | Branch, or "since X" | `git merge-base <X> HEAD` | `HEAD^{tree}` |
 | Pull request N | merge-base of the PR base and the fetched PR head | `<head>^{tree}` |
 
-- Run modifying checks (formatters, lint fixes) before the snapshot. A style pass on
-  prose (the `unslop` skill) is a modifying check: run it only when the human asks,
-  and finish it before the snapshot.
-- Staged work: stage only the intended files or hunks, new files included. Keep
-  unrelated staged and unstaged work; isolate the candidate without discarding it.
 - An empty tree: `git hash-object -w -t tree --stdin` with empty stdin.
-- Stop here, before any dispatch, on a ref that does not resolve or an empty diff.
-- Record both IDs. The packet and the results stay in the session; no review report
-  is committed.
+- Stop before initial dispatch on an unresolved ref or an empty diff.
+- Record both IDs and, for staged work, the starting HEAD (or unborn branch).
+  Keep the review record in the session or handoff, out of commits.
 
 ## 2. Plan
 
@@ -68,7 +88,7 @@ working tree or the index.
   authority. No source: skip the lens as `no spec available`; ask the human only on
   a standalone review.
 
-**Reviewers.** One reviewer with every assigned lens. Use two — one with
+**Initial review.** One reviewer with every assigned lens. Use two — one with
 correctness, one with the other lenses — when correctness is assigned and either
 `git diff --shortstat <base> <candidate>` shows more than about 1000 changed lines,
 or the change is a one-way door (migration, deletion, published contract). Never
@@ -99,8 +119,10 @@ Change review packet
 Repository: <absolute path>
 Base: <object ID>
 Candidate: <tree ID>
+Previous candidate: <tree ID for re-review or a focused check of a batch regression>
 Intended outcome: <what the change is for; constraints the human approved; design references>
 Reviewer contract: <absolute path to references/reviewer-contract.md>
+Focused verification only: <disputed claim, locations and specific question>
 Lenses:
 - <lens>: <absolute path to its lens file>
 Lens inputs:
@@ -108,7 +130,7 @@ Lens inputs:
 - reproducibility relaxation: <the declaration, quoted, and its source>
 - spec: <the spec text, or its path>
 Re-review only:
-- Previous candidate: <tree ID>
+- Fixes to confirm: <unique ID and every affected location for each fix in this batch>
 - Prior findings: <id — file:line — defect — outcome, and the disposition when confirmed; the counterevidence when refuted; the failed test when non-material>, one line each
 ```
 
@@ -123,14 +145,17 @@ When dispatch fails, never substitute a fork, a different agent, or your own rev
 
 - **The agent is not registered or fails to dispatch:** report the gap and pause.
 - **Only the documentation-only tier is unavailable:** use the default tier and say so.
-- **The harness has no fresh-context subagent:** no review. Report `not reviewed`.
+- **The harness has no fresh-context subagent at the outset:** skip and report
+  `not reviewed`. Losing that capability during a review pauses it.
 
 ## 4. Collect
 
-A return is complete only when its coverage says complete, its IDs match the packet,
-and it has one section for each assigned lens. Otherwise re-dispatch the missing lens
-once on the same candidate. If it is still missing, the review is partial: handle
-what returned and report the gap. A re-review (§7) does not complete a partial review.
+A return needs complete coverage, matching object IDs, an entry per assigned lens
+and a verdict for every requested fix or focused question. Keep valid results.
+Discard results for the wrong objects. Retry missing coverage or verdicts **once**
+with a fresh reviewer on the same objects and scope. If a gap remains, report
+partial coverage and pause before edits or commit. A later re-review cannot fill
+it. Pause on any breach of reviewer independence or authority.
 
 Keep the coverage of each lens apart — a change can pass one and fail another.
 
@@ -144,10 +169,20 @@ reviewer contract:
 
 - Trace the path the finding names: the caller, the guards before the changed code,
   the handling after it.
-- Compare with the base: did the candidate introduce, worsen, or expose the defect?
+- Compare with the original base for the whole change. For a batch regression,
+  compare with the immediately preceding candidate. A batch can undo a working
+  fix and reintroduce a defect present in the base.
 - Check the approved scope, the supported environments, and the rule the finding
   cites.
 - A passing test suite alone refutes nothing.
+
+**Disputed evidence.** First trace the path or run the smallest relevant check.
+If independent inspection could settle a remaining material dispute, send one
+fresh reviewer the §3 packet with *Focused verification only*, the same objects
+and just the relevant lens. Use the initial tier. Limit this to **one
+assignment per root cause and two per change**. Weigh the evidence. A focused
+verdict cannot fill a review gap or confirm a fix. If the evidence still falls
+short when the limit is reached, record the risk as unresolved.
 
 Record one outcome for each finding:
 
@@ -155,47 +190,49 @@ Record one outcome for each finding:
 - **refuted** — the evidence contradicts it. Record the counterevidence.
 - **non-material** — it is true, but it fails a test of the threshold. Record which
   test.
-- **unresolved** — a credible risk rests on a fact that no available check settles.
-  Record the missing fact and the check that would settle it. Pause before the
-  commit. Do not edit on speculation.
+- **unresolved** — a credible risk rests on a fact the checks cannot settle.
+  Record the missing fact and the check that would settle it. Pause before any
+  further edit or commit.
 
 Never record a confirmed defect as refuted or non-material to avoid the re-review.
 The report shows every outcome, so the human can check the call.
 
-Group findings that share one cause and one correction into one finding, across
-lenses and reviewers. Keep every location and every ID.
+Qualify new IDs by round and return before merging results. For example, an
+initial `r0/a1/spec-1` and its retry's `r0/a2/spec-1` can name different defects.
+Group findings that share one cause and correction across lenses and rounds.
+Use the first ID for verdicts, retain all IDs and locations, and count attempts
+by cause. Keep existing IDs when a verdict refers to an earlier finding.
 
 **Questions.** The reviewer cannot execute; the main agent can. Handle each item of
 *Questions and limitations*:
 
 - **A check that needs execution:** run the smallest check that settles it, against
   an export of the reviewed candidate when the working tree differs from it. A
-  defect that the check shows is a confirmed finding with the next ID of its lens.
-  A check that cannot run here leaves the item unresolved.
+  defect the check shows is confirmed. A check that cannot run here leaves the
+  item unresolved. Give either outcome a new ID (e.g. `r0/main/spec-1`).
 - **A change of standard:** copy it to the *Standards changed* line of the report,
   where the human reads it.
 - **An instance accepted by declaration:** it needs no action.
-- **An open decision:** it goes to *Unresolved* in the report.
+- **An open decision:** label it report-only under *Unresolved*. A finding that
+  needs a human decision goes through §6.
 
 Of these, only a check that stays unresolved pauses the caller.
 
 ## 6. Decide
 
-Record one disposition for each confirmed finding:
+Before editing, record a disposition for each confirmed finding:
 
-- **fixed** — the smallest correction, inside the approved scope;
-- **deferred** — with the reason and where it is tracked;
-- **human decision needed** — the choice needs judgment the human owns. A fix that
-  changes the approved scope, a requirement, or the design is one.
+- **open** — identify the smallest safe correction within the approved scope.
+  Apply it only under §7. Mark it **fixed** pending independent confirmation.
+- **deferred** — only with explicit human acceptance of the specific defect,
+  including any verified remainder after a `not fixed` verdict. Record the
+  remaining locations, reason and tracking reference. A deferral cannot supply a
+  missing verdict or settle uncertainty.
+- **human decision needed** — pause before editing or committing. State the
+  choice and consequences. A change to scope, requirements or design needs one.
 
-A finding is input, not an order. Routine fixes need no approval. Add no unrelated
-cleanup.
-
-**Fix every instance.** Before the new snapshot, search the candidate for the same
-failure mechanism — the same wrong statement in another file, the same unguarded
-call in another path — and apply the correction to each instance. Then read the
-correction itself for a defect of its own. A fix in one place of three produces the
-same finding in the next review.
+Routine corrections within the approved task need no further approval, even for
+a high-impact defect. Add no unrelated cleanup.
 
 **Notes** are one line each: true, but nobody fails if the candidate ships. Copy
 them to the report. Do not apply a note unless the human asks: a note fix is an
@@ -205,48 +242,61 @@ edit that no review reads.
 - A note fix that the human asks for after the review is a change after the last
   review (§7).
 
-On a standalone review, report the findings with their outcomes and proposed
-dispositions, and the notes, and change nothing unless asked.
+For a standalone review, report outcomes, proposed dispositions and notes.
+Only enter §7 for authorized implementation work.
 
-## 7. Re-review
+## 7. Bounded correction and re-review
 
-One rule: a fixed finding gets one automatic re-review. Nothing else leads to one.
+Allow **at most three automatic correction cycles per change**. Each cycle covers
+one batch of fixes and its independent re-review. Count it when starting the batch.
+The initial review and focused checks cost no cycles. A §4 retry belongs to its
+original assignment and spends neither budget again.
 
-**No finding was fixed.** Close on the reviewed candidate. An unresolved outcome or
-a human decision still pauses the caller.
+After every review, apply §§4–6 to new findings, regressions and `not fixed`
+verdicts. Reopen a defect that verification confirms still exists. Take the first
+matching action:
 
-**A finding was fixed.** Make every fix first. Run the modifying checks, capture the
-new candidate as in §1, and dispatch once:
+1. **Pause** on a review gap, an unresolved finding or check, or a finding that
+   needs a human decision. Stop before editing even if other fixes are routine.
+2. **Close** on the reviewed tree only with complete coverage and verdicts,
+   no open findings and independent confirmation of every location claimed
+   fixed. Show any explicitly accepted residual defects as deferred. The
+   third cycle can close here.
+3. **Pause before editing** if a fix is unconfirmed and the remaining defect
+   cannot be established. Stop if three cycles are spent, the same cause
+   survives two attempts, fixes undo each other (A → B → A), risk keeps growing,
+   or the next fix would expand scope. A retry requires new evidence or a
+   different approach.
+4. **Correct** the open, authorized defects together. Search the candidate for
+   every instance of the same failure mechanism before editing. Pause if fixing
+   one would expand scope. Fix each instance and check the corrections themselves.
+   Run applicable checks, including modifying checks, then capture the staged
+   tree as in §1. Keep the original base. Pause on a failed gate or an empty
+   correction delta.
 
-- one reviewer with every assigned lens, on the same model tier as the first review;
-- the same packet with the new candidate ID and the *Re-review only* lines. List
-  every prior finding, the refuted and non-material ones included.
+For each batch, dispatch **one fresh reviewer** at the initial tier with every
+assigned lens. Send the new tree, the immediately preceding candidate and the
+§3 re-review lines. Include every prior outcome, including dismissals and
+deferrals. Request verdicts only for this batch, including any retried fixes.
+Review the delta and its effects for regressions. Return to §4 even on cycle three.
+A pause blocks commit. Callers commit only the closing tree and report later
+changes (including hook edits) as unreviewed.
 
-The reviewer confirms each fix at every location, applies every lens to the
-difference between the two candidates, and returns no notes. It returns a refuted or
-non-material finding again only when the recorded reason does not hold in the
-candidate. Verify each new or returned finding as in §5; one that is refuted or
-non-material does not stand. Then:
-
-- **Every fix is confirmed, no new finding stands, and no outcome is unresolved:**
-  close on the re-reviewed candidate.
-- **Otherwise:** stop. Do not fix it: no review would cover that fix. Report the
-  re-reviewed candidate and each remaining finding. The human defers the finding or
-  authorizes one more fix-and-review round, which follows this same step.
-
-The automatic re-review runs once per change, whatever it returns. A §4 retry of a
-missing lens on the same candidate is not a second re-review.
-
-A review closes on a tree, and callers commit that tree. Anything that changes the
-tree after the last review — a note fix, a formatter, a commit hook — is not
-reviewed again; the report says what changed.
+**Pause or handoff.** Preserve the original base, starting HEAD, plan, each
+batch's trees, last reviewed tree, attempts and focused checks by cause, retries,
+spent and remaining budgets, findings and outstanding verdicts. On resume,
+check the record against the objects and continue the pending step, including
+any review owed. Pause for missing history or unexplained drift. A new snapshot,
+reviewer, caller or session never resets the limits for the same change.
 
 ## Report
 
 ```text
 Change review: <complete | partial: what is missing | not reviewed: reason>
-Trees: base <ID>; reviewed <ID>; closing <same | ID, and what changed after the review>
-Plan: <1 | 2> reviewers, <reason>; lenses <run>; skipped <lens: reason>; re-review <no | yes>
+Decision: <closed | paused with reason and next action | standalone | skipped>
+Trees: base <ID>; reviewed <ID or none>; closing <same or none>; unreviewed <changes or none>
+Plan: <0 | 1 | 2> initial reviewers, <reason>; lenses <run>; skipped <lens: reason>
+Cycles: <n>/3; focused checks <n>/2; retries <n>; <batch outcomes>
 Relaxation: <the declaration passed in the packet, with its source>
 Standards changed: <file — the rule the candidate adds, removes, or rewrites>
 Verify: <n> raised; <n> confirmed, <n> refuted, <n> non-material, <n> unresolved
@@ -255,14 +305,14 @@ Notes: <the note line>, one line each, or `none`
 Unresolved: <what the human must decide, or the fact that is missing>, or `none`
 ```
 
-- Lead with what the human must act on: put the *Unresolved* line first when it is
-  not `none`. The line can hold an open decision from a reviewer question; that
-  item is for the human to read and does not pause the caller. An unresolved
-  outcome (of a finding, or of a check from a question) and a finding that needs a
-  human decision do.
-- *Raised* counts findings after grouping: the findings the reviewers returned,
-  plus each note or question that verification handled as a finding. The four
-  outcomes add up to it.
+- On pause, give the evidence, attempted fixes and the specific decision or
+  missing input needed. Ask about the blocker, never for another routine round.
+  Put *Unresolved* first when it has items. Distinguish report-only questions
+  from the blockers in §7.
+- *Raised* counts distinct findings after grouping across rounds, including
+  promoted notes and questions. An unresolved execution check counts as an
+  unresolved finding. Count each finding once by its latest outcome. The four
+  outcomes add up to *raised*.
 - A finding line names the outcome when it is refuted, non-material, or unresolved,
   and the disposition when it is confirmed. A refuted **high** finding carries its
   counterevidence in the line. A non-material finding names the test it failed.
