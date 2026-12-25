@@ -30,6 +30,16 @@ lineage is explicit. Missing source originals or Node do not prevent reopening.
 Changed source, toolchain, or verification produces a new revision. Evidence must
 match exact source/toolchain/rendered hashes. `not_run` is not `passed`.
 
+**Details** shows the summary, check status, artifact ID, source format and
+runtime version. Failed or missing browser checks stay visible when collapsed.
+Ready means the document responded. It says nothing about calculation accuracy.
+Reloading resets inputs. Theme changes preserve the current state.
+
+In a review, **Refresh snapshot** replaces the displayed values on success and
+keeps the comment. Review the new values before saving. A failed save keeps the
+exact comment and values for retry or download. **Close** and Escape discard the
+local draft. Closing cannot recall a save already sent to the receiver.
+
 Check output and screenshots live in a returned temporary working directory; copy
 needed evidence into a task's scratch record. Check failures return that diagnostics
 path. Runtime credentials/logs live separately in a private OS temporary directory.

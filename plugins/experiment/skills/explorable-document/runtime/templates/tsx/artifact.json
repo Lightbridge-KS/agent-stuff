@@ -39,6 +39,17 @@
       },
       "outputs": ["step-title", "step-detail"],
       "expected": "Active step and explanation update."
+    },
+    {
+      "id": "jump",
+      "trigger": "Choose a step by number or title",
+      "input_schema": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 3
+      },
+      "outputs": ["step-title", "step-detail"],
+      "expected": "Show the chosen step and update progress."
     }
   ]
 }

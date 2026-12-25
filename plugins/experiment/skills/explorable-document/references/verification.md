@@ -12,9 +12,10 @@ the ordinary Playwright cache from a disposable copy of the pinned runtime:
 starts with a fresh page and contains bounded steps:
 
 ```json
-{"version":1,"scenarios":[{"interaction":"arrival-rate","steps":[
-  {"action":"fill","selector":"input[type=range]","index":0,"value":"6"},
-  {"action":"text","selector":"#scenario-summary","value":"Mean jobs in system: 3.00."}
+{"version":1,"first_screen":["#arrival","#service",".ed-sim-values",".ed-sim-meaning",".ed-sim-response button"],
+"scenarios":[{"interaction":"arrival-rate","steps":[
+  {"action":"fill","selector":"#arrival","value":"6"},
+  {"action":"text","selector":"#scenario-summary","value":"3.00"}
 ]}]}
 ```
 
@@ -23,6 +24,21 @@ value). Index defaults 0. Every scenario must include an assertion, and every pr
 interaction needs a passing scenario. Cover meaningful edge cases and use independently
 computed expectations. Build checks do not prove semantic correctness of arbitrary
 calculations. The maintained fixtures include independent queue-model checks.
+
+For an interaction at the start, add `first_screen` alongside `scenarios`. Use
+1–12 unique CSS selectors of up to 500 characters each. Each must match one
+visible element inside the document at both 390 × 844 and 1280 × 800 in both
+themes. Choose stable targets shared by both layouts. For example, check a
+walkthrough's heading and action row even when its jump control changes shape.
+Omit this optional list for a prose opening with the first control further down.
+
+The runner measures each complete box from the top of the outer browser window.
+It checks frame clipping and records `selector`, `top` and `bottom` under
+`viewports[].first_screen`. Screenshots taken during a check show verification
+in progress. The completed preview reports the final status, including failure
+in the diagnostic directory. A geometry failure saves a viewport screenshot.
+These checks cover the initial state. Inspect changed states for overlap,
+clipping and lost focus too.
 
 Before delivery inspect screenshots and exercise keyboard interactions. Check charts
 and text agree, units/provenance are clear, empty/reset states work, and resizing
@@ -42,6 +58,13 @@ and `pnpm test`. The dry tests compile both formats, test forbidden imports, com
 five fixed-source builds, check the queue model, and exercise pure diagram geometry. Python contracts live at
 `tests/test_explorable_document.py`; `just test` includes them. Browser checks are
 live gates and are requested explicitly, not silently folded into PR CI.
+
+For viewer or starter changes, run `pnpm test:reader <evidence-directory>`
+from the disposable runtime. This checks the three starters at 320/390/768/1280
+in both themes, including keyboard boundaries, selection and layout. The 320 px
+case checks reflow for all starters and first-screen fit for the simulator.
+From the repository root, run `just test-explorable-document-live` with `lb`
+installed for review, retry, download, export and reopen coverage.
 
 For changes to the diagram kit, also run `pnpm test:diagrams <evidence-directory>`
 in the disposable runtime. This compiles each of the six maintained recipes plus

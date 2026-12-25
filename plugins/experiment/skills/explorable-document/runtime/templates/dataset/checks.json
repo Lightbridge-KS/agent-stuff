@@ -1,55 +1,52 @@
 {
   "version": 1,
+  "first_screen": ["#filter", "#sort", "#records", "#selection"],
   "scenarios": [
     {
       "interaction": "filter",
       "steps": [
-        {
-          "action": "fill",
-          "selector": "#filter",
-          "value": "missing"
-        },
+        { "action": "fill", "selector": "#filter", "value": "missing" },
         {
           "action": "text",
-          "selector": "#records",
-          "value": "No matching records."
+          "selector": "#selection",
+          "value": "No matching records. Clear the filter to show all groups."
         }
+      ]
+    },
+    {
+      "interaction": "clear",
+      "steps": [
+        { "action": "fill", "selector": "#filter", "value": "missing" },
+        { "action": "click", "selector": "#clear" },
+        { "action": "value", "selector": "#filter", "value": "" },
+        { "action": "text", "selector": "tbody th", "value": "Beta" }
       ]
     },
     {
       "interaction": "sort",
       "steps": [
-        {
-          "action": "click",
-          "selector": "button",
-          "index": 0
-        },
-        {
-          "action": "text",
-          "selector": "tbody tr",
-          "index": 0,
-          "value": "Alpha12Select Alpha"
-        }
+        { "action": "click", "selector": "#sort" },
+        { "action": "text", "selector": "tbody th", "value": "Alpha" },
+        { "action": "click", "selector": "#sort" },
+        { "action": "text", "selector": "tbody th", "value": "Beta" }
       ]
     },
     {
       "interaction": "select",
       "steps": [
-        {
-          "action": "click",
-          "selector": "tbody button",
-          "index": 0
-        },
+        { "action": "press", "selector": "tbody button", "value": "Space" },
         {
           "action": "text",
           "selector": "#selection",
-          "value": "Beta: 5 items."
+          "value": "Beta has 5 of 26 items (19.2%)."
         },
+        { "action": "click", "selector": "#sort" },
         {
-          "action": "fill",
-          "selector": "#filter",
-          "value": "alpha"
+          "action": "text",
+          "selector": "tbody tr:last-child button",
+          "value": "Selected"
         },
+        { "action": "fill", "selector": "#filter", "value": "alpha" },
         {
           "action": "text",
           "selector": "#selection",

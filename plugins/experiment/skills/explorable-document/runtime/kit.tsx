@@ -93,3 +93,9 @@ export {
   readNumber,
   SelectField,
 } from "./form";
+export type {
+  InspectorProps,
+  SimulatorProps,
+  WalkthroughProps,
+} from "./patterns";
+export { Inspector, Simulator, Walkthrough } from "./patterns";

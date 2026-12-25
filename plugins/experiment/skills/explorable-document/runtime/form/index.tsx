@@ -194,6 +194,7 @@ export function CheckboxField(props: CheckboxFieldProps) {
   );
 }
 export interface RangeProps extends Omit<FieldProps, "required"> {
+  unit?: string;
   value: number;
   min: number;
   max: number;
@@ -206,6 +207,10 @@ export function Range(props: RangeProps) {
   const step = props.step ?? 1;
   const diagnostic =
     fieldError(props) ||
+    (props.unit !== undefined &&
+    (typeof props.unit !== "string" || !props.unit.trim())
+      ? "Supply a nonempty text unit or omit it."
+      : null) ||
     (![props.value, props.min, props.max, step].every(
       (v) => typeof v === "number" && Number.isFinite(v),
     ) ||
@@ -218,11 +223,21 @@ export function Range(props: RangeProps) {
       : null);
   if (diagnostic) return <FieldDiagnostic message={diagnostic} />;
   return (
-    <FieldShell props={props} ids={ids} output={<output>{props.value}</output>}>
+    <FieldShell
+      props={props}
+      ids={ids}
+      output={
+        <output htmlFor={ids.id} aria-live="off">
+          {props.value}
+          {props.unit && <small> {props.unit}</small>}
+        </output>
+      }
+    >
       <input
         id={ids.id}
         ref={ref}
         type="range"
+        aria-valuetext={props.unit ? `${props.value} ${props.unit}` : undefined}
         min={props.min}
         max={props.max}
         step={step}

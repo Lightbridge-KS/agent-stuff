@@ -85,7 +85,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 24px;
+  margin-bottom: 12px;
 }
 .ed-chart-inspect label {
   min-width: 0;
@@ -96,15 +96,11 @@
 }
 .ed-chart-navigation {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
-.ed-chart-readout {
-  background: var(--raised);
-  border-left: 3px solid var(--blue);
-  padding: 14px 18px;
-  margin: 16px 0;
-  min-height: 60px;
-  font-variant-numeric: tabular-nums;
+.ed-chart-scale {
+  margin-top: 0;
 }
 .ed-chart-data {
   font-size: 0.85rem;

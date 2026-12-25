@@ -48,10 +48,8 @@ Requests increase from 1,100 on Monday to 2,750 on Sunday.
 
 Requests / day       ───── line with observed-point markers ─────
                       Mon   Tue   Wed   Thu   Fri   Sat   Sun
-Legend: — ● Requests
-
+Selected · Sunday · Requests: 2,750 requests/day
 Inspect day  [Sunday ▾]       [Previous] [Next (disabled)]
-Sunday · Requests: 2,750 requests/day
 ▸ Exact data
 Synthetic 7-day data. Errors values are illustrative.
 ```
@@ -136,8 +134,8 @@ The candidate is lower on Sunday. Baseline has no Wednesday observation.
 ms          — ● Baseline       - - □ Candidate
             Two lines on the same 0–200 ms scale; baseline breaks at Wed.
 
+Selected · Wednesday · Baseline: No observation · Candidate: 130 ms
 Inspect day  [Wednesday ▾]      [Previous] [Next]
-Baseline: No observation       Candidate: 130 ms
 ▸ Exact data
 ```
 
@@ -225,6 +223,11 @@ not fit XY or parts semantics, use the existing Figure/custom SVG path.
 
 **Approved interaction:** use a persistent inspector with a native category select and Previous/Next controls; add pointer preview and click/tap selection to LinePlot, with no floating tooltip in this tranche.
 
+From 0.5.0 the XY inspector places the readout immediately below the plot,
+before the controls. Hide a legend only when a single series repeats the Y-axis
+label. Keep multi-series and segment legends. Navigation to a boundary moves
+focus to the category picker before the button becomes unavailable.
+
 - Tab reaches normal controls, not hundreds of SVG points. The native select handles
   keyboard choice; Previous/Next have real disabled boundaries. No page-level key
   interception or application role. Clicking/tapping the plot selects its nearest
@@ -296,5 +299,5 @@ reproducible builds. Exercise each fixture as an initial state. Chromium automat
 native Safari and manual screen-reader evidence must be reported separately.
 
 `runtime/chart/` owns model, geometry, frame/plots and namespaced CSS;
-`kit.tsx` re-exports the three components and public types. The runtime manifest is the version source of truth (0.3.0). No bridge or artifact schema
+`kit.tsx` re-exports the three components and public types. The runtime manifest owns the current version. No bridge or artifact schema
 change is required.

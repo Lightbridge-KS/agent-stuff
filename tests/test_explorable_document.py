@@ -82,6 +82,25 @@ class Contracts(unittest.TestCase):
                 core.RUNTIME / "templates" / format, self.base / format
             )
 
+    def test_first_screen_is_an_optional_bounded_selector_list(self):
+        checks = {"version": 1, "scenarios": [], "first_screen": ["#rate", "#result"]}
+        self.edit("checks.json", checks)
+        self.validate()
+        for selectors in [
+            None,
+            "#rate",
+            [],
+            [" "],
+            [[]],
+            ["a" * 501],
+            ["#rate", "#rate"],
+            [f"#field-{i}" for i in range(13)],
+        ]:
+            with self.subTest(selectors=selectors):
+                self.edit("checks.json", {**checks, "first_screen": selectors})
+                with self.assertRaisesRegex(core.Failure, "first_screen"):
+                    self.validate()
+
     def test_descriptor_rejects_extras_and_versions(self):
         for field, value in [
             ("schema_version", 2),

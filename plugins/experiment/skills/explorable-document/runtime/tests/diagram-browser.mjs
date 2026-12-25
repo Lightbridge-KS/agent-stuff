@@ -84,9 +84,17 @@ async function geometry(frame, expected) {
           Math.max(a.x, b.x) > r.left + 0.5 &&
           Math.min(a.x, b.x) < r.right - 0.5;
     for (const root of document.querySelectorAll(".ed-diagram-root")) {
-      const canvas = root
-        .querySelector(".ed-diagram-canvas")
-        .getBoundingClientRect();
+      const surface = root.querySelector(".ed-diagram-canvas");
+      const canvas = surface.getBoundingClientRect();
+      const content = surface.firstElementChild.getBoundingClientRect();
+      const inset = Number.parseFloat(
+        getComputedStyle(surface).paddingInlineStart,
+      );
+      if (
+        Math.abs(content.left - canvas.left - inset) > 1 ||
+        Math.abs(canvas.right - content.right - inset) > 1
+      )
+        issues.push("Content encroaches on a diagram routing gutter");
       const nodes = [
         ...root.querySelectorAll(".ed-diagram-node, .ed-diagram-boundary"),
       ];

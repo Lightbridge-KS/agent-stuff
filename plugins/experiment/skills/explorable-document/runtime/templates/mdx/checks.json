@@ -1,67 +1,54 @@
 {
   "version": 1,
+  "first_screen": [
+    "#arrival",
+    "#service",
+    ".ed-sim-values",
+    ".ed-sim-meaning",
+    ".ed-sim-response button"
+  ],
   "scenarios": [
     {
       "interaction": "arrival-rate",
       "steps": [
-        {
-          "action": "fill",
-          "selector": "input[type=range]",
-          "index": 0,
-          "value": "6"
-        },
+        { "action": "fill", "selector": "#arrival", "value": "6" },
+        { "action": "text", "selector": "#scenario-summary", "value": "3.00" },
+        { "action": "text", "selector": "#offered-load", "value": "75%" },
+        { "action": "fill", "selector": "#arrival", "value": "8" },
         {
           "action": "text",
           "selector": "#scenario-summary",
-          "value": "Mean jobs in system: 3.00."
+          "value": "At capacity"
         },
-        {
-          "action": "fill",
-          "selector": "input[type=range]",
-          "index": 0,
-          "value": "8"
-        },
+        { "action": "text", "selector": "#offered-load", "value": "100%" },
+        { "action": "fill", "selector": "#arrival", "value": "20" },
         {
           "action": "text",
           "selector": "#scenario-summary",
-          "value": "Overloaded: no finite steady-state queue."
-        }
+          "value": "Over capacity"
+        },
+        { "action": "text", "selector": "#offered-load", "value": "250%" },
+        { "action": "fill", "selector": "#arrival", "value": "0" },
+        { "action": "text", "selector": "#scenario-summary", "value": "0.00" }
       ]
     },
     {
       "interaction": "service-rate",
       "steps": [
-        {
-          "action": "fill",
-          "selector": "input[type=range]",
-          "index": 1,
-          "value": "16"
-        },
-        {
-          "action": "text",
-          "selector": "#scenario-summary",
-          "value": "Mean jobs in system: 0.33."
-        }
+        { "action": "fill", "selector": "#service", "value": "16" },
+        { "action": "text", "selector": "#scenario-summary", "value": "0.33" },
+        { "action": "text", "selector": "#offered-load", "value": "25%" }
       ]
     },
     {
       "interaction": "reset",
       "steps": [
-        {
-          "action": "fill",
-          "selector": "input[type=range]",
-          "index": 0,
-          "value": "20"
-        },
-        {
-          "action": "click",
-          "selector": "button"
-        },
-        {
-          "action": "text",
-          "selector": "#scenario-summary",
-          "value": "Mean jobs in system: 1.00."
-        }
+        { "action": "fill", "selector": "#service", "value": "1" },
+        { "action": "fill", "selector": "#arrival", "value": "20" },
+        { "action": "click", "selector": ".ed-sim-response button" },
+        { "action": "value", "selector": "#arrival", "value": "4" },
+        { "action": "value", "selector": "#service", "value": "8" },
+        { "action": "text", "selector": "#scenario-summary", "value": "1.00" }
       ]
     }
   ]

@@ -1,6 +1,6 @@
 {
   "name": "explorable-document-runtime",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.18.2",
@@ -14,6 +14,7 @@
     "test": "node --test tests/*.test.mjs",
     "build": "node build.mjs",
     "browser": "node browser.mjs",
+    "test:reader": "node tests/reader-browser.mjs",
     "test:diagrams": "node tests/diagram-browser.mjs",
     "test:charts": "node tests/chart-browser.mjs",
     "test:forms": "node tests/form-browser.mjs"

@@ -25,7 +25,7 @@
     },
     {
       "id": "sort",
-      "trigger": "Sort",
+      "trigger": "Sort by count",
       "input_schema": {
         "type": "boolean"
       },
@@ -40,7 +40,16 @@
         "maxLength": 200
       },
       "outputs": ["records", "selection"],
-      "expected": "Records and selection remain consistent."
+      "expected": "Identify the selected row and its share of the full dataset."
+    },
+    {
+      "id": "clear",
+      "trigger": "Clear filter",
+      "input_schema": {
+        "type": "null"
+      },
+      "outputs": ["records", "selection"],
+      "expected": "Restore all groups and focus the filter."
     }
   ]
 }

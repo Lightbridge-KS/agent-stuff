@@ -1,30 +1,24 @@
+import { Connector, Figure, Flow, Node } from '@explorable/kit'
 import Queue from './queue'
 
 # When does a queue stop keeping up?
 
-Arrivals and service capacity share one small model. Change either rate to see
-both the diagram and the explanation update. This is an **illustrative steady-state
-M/M/1 queue**, not a forecast: arrivals are Poisson, service times exponential, and
-there is one server. All rates use jobs per minute.
+Try raising arrivals from **4 to 8 jobs per minute** while the service rate stays at 8.
 
 <Queue />
 
-## Three parts of an explorable explanation
-
-<div className="grid">
-  <div className="node"><h3>Inputs</h3><p>Make assumptions visible and adjustable.</p></div>
-  <div className="node"><h3>Relationships</h3><p>Show which quantities depend on those assumptions.</p></div>
-  <div className="node"><h3>Consequences</h3><p>Explain the result beside its visual representation.</p></div>
-</div>
-
-## Responsibilities stay separate
-
-<figure className="figure">
-  <div className="node"><strong>Reader controls</strong><p>Arrival and service rates describe the current scenario.</p></div>
-  <p aria-hidden="true" style={{textAlign:'center'}}>↓</p>
-  <div className="grid"><div className="node"><strong>Model</strong><p>Compute utilization and mean jobs in the system.</p></div><div className="node"><strong>Explanation</strong><p>Name the assumptions and the overloaded state.</p></div></div>
-  <figcaption>The reader changes inputs; calculation and explanation remain coordinated.</figcaption>
-</figure>
-
-The source and this model travel with the saved artifact. Reloading starts a fresh
-scenario. Nothing needs to be submitted to finish exploring.
+<details className="assumptions">
+  <summary>How the model works</summary>
+  <p>This example uses an M/M/1 queue with one server, Poisson arrivals and independent exponential service times. The rates are illustrative.</p>
+  <Figure caption="The system count includes all waiting jobs and the job in service.">
+    <Flow label="Path of a job">
+      <Node name="in" title="Arrive" />
+      <Node name="wait" title="Wait if busy" tone="blue" />
+      <Node name="serve" title="Receive service" />
+      <Connector from="in" to="wait" />
+      <Connector from="wait" to="serve" />
+    </Flow>
+  </Figure>
+  <p>Offered load is the arrival rate divided by the service rate. Below 100% load, the mean number of jobs in the system equals the arrival rate divided by the difference between the service and arrival rates.</p>
+  <p>At or above 100% load there is no finite steady-state mean. Reloading this document restores the initial rates.</p>
+</details>

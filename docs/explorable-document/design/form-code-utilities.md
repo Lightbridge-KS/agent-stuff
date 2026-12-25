@@ -147,7 +147,11 @@ required prop because it always has a numeric value.
 | SelectField | `value: string|null`, `options`, `onChange(value: string|null)` | `placeholder='Choose an option'`; option disabled | Choose an output limit; choose a dataset column |
 | NumberField | `value: string`, `onChange(raw: string)` | `min`, `max`, `integer=false`, `validation='blur'` or `change` | Enter whole counts; edit a decimal assumption |
 | CheckboxField | `checked: boolean`, `onChange(checked: boolean)` | Shared field props | Enable a feature; choose streaming output |
-| Range | Existing `label/value/min/max/onChange` contract | Existing step; additive `id/help/error/disabled/className` | Explore a probability; adjust temperature |
+| Range | Existing `label/value/min/max/onChange` contract | `step/id/help/error/disabled/className`, optional `unit` from 0.5.0 | Explore a probability or adjust temperature |
+
+Range keeps its label independent of the changing value. The linked output
+and the native slider's accessible value text include the optional unit.
+The 40 px target includes the area around the track.
 
 Options use `{value: string, label: string, disabled?: boolean}`; RadioGroup may add
 `description?: string`. IDs/labels are nonempty; values unique within a group. Up to

@@ -108,6 +108,22 @@ async function inspectLayout(frame) {
 async function verifyTrend(frame) {
   const chart = frame.locator(".ed-chart-frame").first(),
     selector = chart.locator("select");
+  assert.equal(await chart.locator(".ed-chart-legend").count(), 0);
+  assert(
+    await chart.evaluate((el) => {
+      const plot = el.querySelector(".ed-chart-plot").getBoundingClientRect();
+      const value = el
+        .querySelector(".ed-chart-readout")
+        .getBoundingClientRect();
+      const controls = el
+        .querySelector(".ed-chart-inspect")
+        .getBoundingClientRect();
+      return value.top >= plot.bottom && value.bottom <= controls.top;
+    }),
+  );
+  await selector.selectOption("sat");
+  await chart.getByRole("button", { name: "Next", exact: true }).press("Enter");
+  assert(await selector.evaluate((el) => el === document.activeElement));
   await selector.selectOption("sun");
   assert(
     (await chart.locator(".ed-chart-readout").textContent()).includes(
@@ -514,6 +530,7 @@ try {
       });
     }
     if (name === "Comparison") {
+      assert.equal(await frame.locator(".ed-chart-legend li").count(), 2);
       assert(
         (await frame.locator(".ed-chart-readout").textContent()).includes(
           "No observation",

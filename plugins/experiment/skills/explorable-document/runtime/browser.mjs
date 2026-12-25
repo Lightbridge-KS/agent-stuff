@@ -6,18 +6,59 @@ import { fileURLToPath } from "node:url";
 import AxeBuilder from "@axe-core/playwright";
 import { chromium } from "playwright";
 
-export async function inspect(rendered, source, evidence) {
-  const spec = JSON.parse(
-    await readFile(path.join(source, "artifact.json"), "utf8"),
-  );
-  let checks = { scenarios: [] };
-  try {
-    checks = JSON.parse(
-      await readFile(path.join(source, "checks.json"), "utf8"),
+// The frame grows with the article. Its own innerHeight is not the reader's
+// viewport. Check clipping in the frame and coordinates in the outer page.
+export async function firstScreen(page, inner, selectors) {
+  if (selectors.length) {
+    // Theme changes and resizing can preserve a previous scroll position.
+    await page.evaluate(() =>
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" }),
     );
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
+    await inner.evaluate(() =>
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" }),
+    );
   }
+  const { width, height } = page.viewportSize();
+  const boxes = [];
+  for (const selector of selectors) {
+    const target = inner.locator(`css=${selector}`);
+    const context = `first_screen ${width}×${height} ${selector}`;
+    assert.equal(await target.count(), 1, `${context}: expected one match`);
+    const box = await target.boundingBox();
+    assert(
+      box &&
+        box.width > 0 &&
+        box.height > 0 &&
+        box.y >= 0 &&
+        box.x >= 0 &&
+        box.y + box.height <= height &&
+        box.x + box.width <= width &&
+        (await target.evaluate(
+          (el) =>
+            el.checkVisibility({
+              opacityProperty: true,
+              visibilityProperty: true,
+            }) &&
+            new Promise((resolve) => {
+              const observer = new IntersectionObserver(([entry]) => {
+                observer.disconnect();
+                resolve(entry.intersectionRatio >= 0.999);
+              });
+              observer.observe(el);
+            }),
+        )),
+      `${context}: keep the complete control and result visible before scrolling`,
+    );
+    boxes.push({
+      selector,
+      top: Math.floor(box.y),
+      bottom: Math.ceil(box.y + box.height),
+    });
+  }
+  return boxes;
+}
+
+export async function previewServer(rendered) {
   const server = createServer(async (req, res) => {
     const name = req.url === "/" ? "index.html" : req.url.slice(1);
     if (
@@ -52,6 +93,22 @@ export async function inspect(rendered, source, evidence) {
     }
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return server;
+}
+
+export async function inspect(rendered, source, evidence) {
+  const spec = JSON.parse(
+    await readFile(path.join(source, "artifact.json"), "utf8"),
+  );
+  let checks = { scenarios: [] };
+  try {
+    checks = JSON.parse(
+      await readFile(path.join(source, "checks.json"), "utf8"),
+    );
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+  const server = await previewServer(rendered);
   let browser;
   const result = {
     status: "failed",
@@ -134,15 +191,35 @@ export async function inspect(rendered, source, evidence) {
       assert.equal(await page.locator("#share").isVisible(), false);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await mkdir(evidence, { recursive: true });
-    for (const width of [390, 1280])
+    for (const [width, height] of [
+      [390, 844],
+      [1280, 800],
+    ])
       for (const theme of ["dark", "light"]) {
-        await page.setViewportSize({ width, height: 900 });
+        await page.setViewportSize({ width, height });
         await page.locator("#theme").selectOption(theme);
         await inner.locator(`html[data-theme=${theme}]`).waitFor();
+        await inner.evaluate(async () => {
+          await document.fonts.ready;
+          for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+        });
+        const first = await firstScreen(
+          page,
+          inner,
+          checks.first_screen ?? [],
+        ).catch(async (error) => {
+          await page.screenshot({
+            path: path.join(evidence, `${width}-${theme}-first-screen.png`),
+          });
+          throw error;
+        });
         assert(
-          await inner.evaluate(
+          (await page.evaluate(
             () => document.documentElement.scrollWidth <= innerWidth + 1,
-          ),
+          )) &&
+            (await inner.evaluate(
+              () => document.documentElement.scrollWidth <= innerWidth + 1,
+            )),
           "Horizontal overflow",
         );
         const scan = await new AxeBuilder({ page }).analyze();
@@ -163,7 +240,13 @@ export async function inspect(rendered, source, evidence) {
           path: path.join(evidence, `${width}-${theme}.png`),
           fullPage: true,
         });
-        result.viewports.push({ width, theme, status: "passed" });
+        result.viewports.push({
+          width,
+          height,
+          theme,
+          first_screen: first,
+          status: "passed",
+        });
       }
     assert.equal(result.errors.length, 0, JSON.stringify(result.errors));
     assert.equal(

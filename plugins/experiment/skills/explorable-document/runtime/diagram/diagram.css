@@ -127,6 +127,10 @@
 }
 .ed-diagram-canvas {
   position: relative;
+  /* Recompute the content column when connectors add the routing gutters.
+     WebKit can otherwise retain the pre-gutter width on narrow screens. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: 36px;
   min-width: 0;
 }
