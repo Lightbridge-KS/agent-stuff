@@ -230,7 +230,7 @@ and skill discovery; the installer checks delivery only.
 Pi Roam (`pi-roam`) and the Pi CLI (`pi`) are separate harnesses with separate
 directories. Pi Roam looks for user skills in `~/.config/pi/skills`, then in
 `~/.agents/skills`, and keeps the first skill of a given name. Its target therefore
-carries the full Claude selection and does not rely on the shared `agents` target,
+carries the full Codex selection and does not rely on the shared `agents` target,
 which excludes `coding/*`. It has no `agents` key: Pi Roam starts subagents from a
 task and reads no definition files. Hooks need a Pi Roam plugin; none exists here.
 For an island (`bin/island_path.py`), use the `agents` harness: in a project Pi Roam

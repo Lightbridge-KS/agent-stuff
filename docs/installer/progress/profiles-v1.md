@@ -70,6 +70,8 @@ non-coding agents, prune explicit.
 
 - [x] Add the `pi-roam` target at `~/.config/pi/skills` with `like = "claude"`; the Pi
   CLI keeps `pi`.
+- [x] Follow Codex instead of Claude: `like = "codex"`. Codex copies Claude today, so the
+  selected skills do not change; a later Codex-only change now reaches Pi Roam too.
 - [x] Fix hyphenated target flags. `--pi-roam` was parsed but never matched its
   target, so the installer fell back to Claude. A regression test covers it.
 - [x] `skill-vendor` audits the directory when it exists.
