@@ -169,12 +169,26 @@ def validate_source(source: Path, destination: Path) -> dict:
     if (source / "checks.json").exists():
         checks = read_json(source / "checks.json")
         if (
-            set(checks) != {"version", "scenarios"}
-            or checks["version"] != 1
-            or not isinstance(checks["scenarios"], list)
+            set(checks) - {"version", "scenarios", "first_screen"}
+            or checks.get("version") != 1
+            or not isinstance(checks.get("scenarios"), list)
             or len(checks["scenarios"]) > 100
         ):
             invalid("checks.json requires version 1 and at most 100 scenarios.")
+        if "first_screen" in checks:
+            selectors = checks["first_screen"]
+            if (
+                not isinstance(selectors, list)
+                or not 1 <= len(selectors) <= 12
+                or any(
+                    not isinstance(s, str) or not s.strip() or len(s) > 500
+                    for s in selectors
+                )
+                or len(set(selectors)) != len(selectors)
+            ):
+                invalid(
+                    "first_screen needs 1–12 unique CSS selectors of up to 500 characters."
+                )
         for scenario in checks["scenarios"]:
             if (
                 not isinstance(scenario, dict)
@@ -351,29 +365,36 @@ def build(source: Path, work: Path, browser: bool = False) -> tuple[dict, dict]:
             "browser": {"status": "not_run"},
             "environment": {"node": "26.7.0", "pnpm": "10.18.2"},
         }
-        write_json(
-            work / "rendered/artifact.json",
-            {
-                "id": "preview",
-                "source_format": Path(descriptor["entry"]).suffix[1:],
-                "toolchain_version": version,
-                "rendered_hash": evidence["rendered_hash"],
-                "browser_status": "not_run",
-            },
-        )
+        # The runner reads this file before it can know the outcome. Finalize
+        # the diagnostic preview even when verification exits with an error.
+        preview_path = work / "rendered/artifact.json"
+        preview = {
+            "id": "preview",
+            "source_format": Path(descriptor["entry"]).suffix[1:],
+            "toolchain_version": version,
+            "rendered_hash": evidence["rendered_hash"],
+            "browser_status": "running" if browser else "not_run",
+        }
+        write_json(preview_path, preview)
         if browser:
-            run(
-                [
-                    "node",
-                    "browser.mjs",
-                    str((work / "rendered").resolve()),
-                    str((work / "source").resolve()),
-                    str((work / "screenshots").resolve()),
-                ],
-                compiler,
-                code=6,
-            )
-            evidence["browser"] = read_json(work / "screenshots/browser.json")
+            preview["browser_status"] = "failed"
+            try:
+                run(
+                    [
+                        "node",
+                        "browser.mjs",
+                        str((work / "rendered").resolve()),
+                        str((work / "source").resolve()),
+                        str((work / "screenshots").resolve()),
+                    ],
+                    compiler,
+                    code=6,
+                )
+                result = read_json(work / "screenshots/browser.json")
+                evidence["browser"] = result
+                preview["browser_status"] = result["status"]
+            finally:
+                write_json(preview_path, preview)
     write_json(work / "verification.json", evidence)
     return descriptor, evidence
 

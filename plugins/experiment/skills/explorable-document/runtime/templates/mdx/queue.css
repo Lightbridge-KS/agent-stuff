@@ -1,0 +1,62 @@
+.ed-simulator[data-tone="orange"] #scenario-summary {
+  font-size: clamp(1.2rem, 3.5cqw, 1.7rem);
+  line-height: 1.65;
+  color: var(--orange);
+}
+@container (min-width: 270px) and (max-width: 510px) {
+  .ed-sim-values {
+    grid-template-columns: 1.55fr 1fr;
+  }
+}
+.queue-comparison {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.queue-comparison th,
+.queue-comparison td {
+  border: none;
+  padding: 6px 0;
+}
+.queue-comparison thead th {
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-weight: 500;
+}
+.queue-comparison th:first-child {
+  width: 7.5rem;
+  font-weight: 500;
+}
+.queue-comparison td div {
+  display: grid;
+  grid-template-columns: 1fr 3rem;
+  gap: 10px;
+  align-items: center;
+  text-align: right;
+}
+.queue-comparison td svg {
+  height: 12px;
+}
+.queue-comparison td rect {
+  fill: color-mix(in srgb, var(--blue) 55%, var(--canvas));
+}
+.queue-comparison [data-current="true"] rect {
+  fill: var(--blue);
+}
+.queue-comparison small {
+  margin-left: 4px;
+  color: var(--blue);
+}
+.assumptions {
+  margin-top: 24px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.assumptions > summary {
+  padding: 8px 0;
+  font-weight: 550;
+}
+@media (max-width: 480px) {
+  .queue-comparison th:first-child {
+    width: 6rem;
+  }
+}

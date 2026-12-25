@@ -12,22 +12,82 @@ const page = await context.newPage();
 page.setDefaultTimeout(8000);
 const evidence = { checks: [], browser: browser.version() };
 let staticServer;
+async function checkHeader(target) {
+  for (const width of [320, 390, 640, 641, 768, 1024, 1280]) {
+    await target.setViewportSize({ width, height: 800 });
+    const [title, details, theme, action] = await Promise.all(
+      ["#title", "#details-toggle", "#theme", "#share"].map((selector) =>
+        target.locator(selector).boundingBox(),
+      ),
+    );
+    assert(Math.abs(title.x + title.width / 2 - width / 2) < 1);
+    assert(theme.x > width / 2 && Math.abs(theme.y - details.y) < 1);
+    assert(theme.x + theme.width <= width);
+    if (width >= 1024) {
+      assert(action.x >= title.x + title.width);
+      assert(action.x + action.width <= theme.x);
+      assert(Math.abs(action.y - theme.y) <= 2);
+    } else {
+      assert(action.y >= title.y + title.height);
+    }
+  }
+}
+async function checkReviewLayout(target) {
+  for (const [width, height] of [
+    [390, 844],
+    [320, 568],
+    [720, 360],
+    [1280, 800],
+  ]) {
+    await target.setViewportSize({ width, height });
+    const dialog = target.locator("#review");
+    assert(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth));
+    for (const button of await dialog.locator("button:visible").all()) {
+      const inside = await button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const box = el.closest("dialog").getBoundingClientRect();
+        return (
+          r.top >= box.top &&
+          r.bottom <= box.bottom &&
+          r.left >= box.left &&
+          r.right <= box.right &&
+          document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) ===
+            el
+        );
+      });
+      assert(
+        inside,
+        `${width}×${height}: ${await button.textContent()} must be reachable without scrolling`,
+      );
+    }
+  }
+}
 try {
   await page.goto(url);
   await page.locator("#status").filter({ hasText: "Ready ·" }).waitFor();
+  assert(await page.locator("#warning").isHidden());
+  assert.match(await page.locator("#checks").textContent(), /checks passed/);
+  await checkHeader(page);
   const frame = page.frameLocator("#document");
   await frame.getByRole("slider", { name: "Arrival rate" }).fill("6");
   await page.locator("#share").click();
   await page.locator("#review[open]").waitFor();
-  assert.deepEqual(JSON.parse(await page.locator("#snapshot").textContent()), {
+  assert.deepEqual(JSON.parse(await page.locator("#snapshot").inputValue()), {
     arrival: 6,
     service: 8,
     jobs: 3,
   });
-  await frame
-    .getByRole("slider", { name: "Arrival rate" })
-    .fill("7", { force: true });
+  await checkReviewLayout(page);
   await page.locator("#comment").fill("Reviewed six arrivals.");
+  await page.locator("#refresh").click();
+  await page
+    .locator("#receipt")
+    .filter({ hasText: "Snapshot refreshed" })
+    .waitFor();
+  assert.equal(
+    await page.locator("#comment").inputValue(),
+    "Reviewed six arrivals.",
+  );
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press("Tab");
     assert(
@@ -36,6 +96,11 @@ try {
       ),
     );
   }
+  // Only after testing native focus containment, simulate a calculation changing
+  // behind the dialog. Playwright's forced fill also focuses the inert frame.
+  await frame
+    .getByRole("slider", { name: "Arrival rate" })
+    .fill("7", { force: true });
   await page.route("**/api/submissions", (route) =>
     route.fulfill({
       status: 500,
@@ -46,6 +111,19 @@ try {
   await page.locator("#submit").click();
   await page.locator("#receipt").filter({ hasText: "Not saved:" }).waitFor();
   assert.equal(await page.locator("#comment").isDisabled(), true);
+  assert(
+    await page
+      .locator("#submit")
+      .evaluate((el) => el === document.activeElement),
+  );
+  await checkReviewLayout(page);
+  const failedDownload = page.waitForEvent("download");
+  await page.locator("#download").click();
+  const copy = JSON.parse(
+    await readFile(await (await failedDownload).path(), "utf8"),
+  );
+  assert.equal(copy.comment, "Reviewed six arrivals.");
+  assert.equal(copy.snapshot.arrival, 6);
   await page.unroute("**/api/submissions");
   const requestPromise = page.waitForRequest((request) =>
     request.url().endsWith("/api/submissions"),
@@ -61,6 +139,11 @@ try {
     snapshot: { arrival: 6, service: 8, jobs: 3 },
     comment: "Reviewed six arrivals.",
   });
+  assert(
+    await page
+      .locator("#cancel")
+      .evaluate((el) => el === document.activeElement),
+  );
   const original = await (await request.response()).json();
   const headers = {
     authorization: await request.headerValue("authorization"),
@@ -85,9 +168,13 @@ try {
   });
   assert.equal(badSchema.status(), 422);
   evidence.checks.push(
+    "centered title and non-overlapping handoff actions",
+    "review actions remain in view",
+    "comment survives refresh",
     "frozen review",
     "dialog keyboard containment",
     "failed-save retry",
+    "frozen download after save failure",
     "idempotent receipt",
     "conflicting retry rejected",
     "receiver schema rejection",
@@ -97,6 +184,14 @@ try {
   await page.waitForFunction(
     () => document.querySelector("#share") === document.activeElement,
   );
+  await page.locator("#share").click();
+  await page.locator("#review[open]").waitFor();
+  assert.equal(await page.locator("#comment").inputValue(), "");
+  assert.equal(
+    JSON.parse(await page.locator("#snapshot").inputValue()).arrival,
+    7,
+  );
+  await page.locator("#cancel").click();
   await page.locator("#theme").selectOption("light");
   assert.equal(
     await frame.getByRole("slider", { name: "Arrival rate" }).inputValue(),
@@ -220,15 +315,32 @@ try {
     await portable.locator("#share").textContent(),
     "Download snapshot",
   );
+  await checkHeader(portable);
   await portable.locator("#share").click();
   await portable.locator("#review[open]").waitFor();
+  await checkReviewLayout(portable);
+  // Exercise a long JSON rendering without changing the reviewed payload.
+  await portable.locator("#snapshot").evaluate((el) => {
+    el.value = JSON.stringify(Array(1000).fill("Long example"), null, 2);
+    el.scrollTop = el.scrollHeight;
+  });
+  await checkReviewLayout(portable);
+  assert(
+    await portable.locator("#snapshot").evaluate((el) => el.scrollTop > 0),
+  );
+  await portable.locator("#comment").fill("Local draft");
+  await portable.locator("#refresh").click();
+  await portable
+    .locator("#receipt")
+    .filter({ hasText: "Snapshot refreshed" })
+    .waitFor();
   assert.equal(await portable.locator("#submit").isVisible(), false);
   const downloaded = portable.waitForEvent("download");
   await portable.locator("#download").click();
   const download = await downloaded;
   const data = JSON.parse(await readFile(await download.path(), "utf8"));
   assert.equal(data.snapshot.arrival, 4);
-  assert.equal(data.comment, "");
+  assert.equal(data.comment, "Local draft");
   assert.equal(
     await portable.locator("#document").getAttribute("sandbox"),
     "allow-scripts",

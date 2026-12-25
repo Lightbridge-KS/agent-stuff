@@ -9,6 +9,8 @@ MDX imports TSX components and supports GFM. TSX exports a default component. Th
 runtime wraps either entry in an article. `@explorable/kit` exports `Document`,
 `Section`, `Figure`, `ExplorePanel`, `Range`, `useSnapshot`, and the [diagram primitives](diagrams.md) (`Flow`, `Node`, `Connector`, `Boundary`). Use `Document` only
 for a deliberate nested article; the normal entry does not need another wrapper.
+The [reader patterns](visual-patterns.md) export `Simulator`, `Inspector` and
+`Walkthrough` and their prop types. They share the document's local state.
 The [chart family](charts.md) exports `ChartFrame`, `LinePlot`, `SegmentedBar` and their public data/prop types.
 The [form/code family](forms-code.md) exports `RadioGroup`, `SelectField`, `CheckboxField`,
 `NumberField`, `readNumber`, enhanced `Range`, `CodePanel` and their public types.
@@ -52,8 +54,10 @@ The provider returns current JSON values only when the reader requests a snapsho
 Changing inputs never submits data. Missing provider, invalid values, timeout, and
 oversized payloads produce visible errors while exploration remains available.
 The shell freezes a reviewed copy and owns the comment, confirmation, credentials,
-and receipt. Refresh explicitly replaces the review. After a failed save, retry
-sends the same copy; refresh to change it. A new review permits another submission.
+and receipt. Refresh requests new values and keeps the comment in the open dialog.
+The first save freezes the comment with the values. A failed save leaves the same
+copy available for retry or download. Refresh to edit again. Closing discards the
+draft. Opening a new review permits another submission.
 Provider JSON must fit 900000 UTF-8 bytes; the full request limit is 1 MiB, with a
 4000-character comment. Static/temporary viewers download instead of saving.
 

@@ -1,6 +1,6 @@
 # Forms and code
 
-Runtime 0.4.0 exports native controlled fields and read-only source/JSON panels from
+The runtime exports native controlled fields and read-only source/JSON panels from
 `@explorable/kit`. The artifact owns state, calculations, resets and optional snapshot.
 These helpers do not create a form store, submit data, configure an agent or persist inputs.
 
@@ -16,7 +16,12 @@ props: `id`, `help`, `error`, `disabled`, `required`, `className` (`Range` has n
 | `SelectField` | `value: string \| null`, `options`, `onChange(string \| null)` | `placeholder` (default `Choose an option`) |
 | `CheckboxField` | `checked: boolean`, `onChange(boolean)` | Native two-state checkbox |
 | `NumberField` | `value: string`, `onChange(string)` | `min`, `max`, `integer`, `validation: 'blur'` (default) or `'change'` |
-| `Range` | `value/min/max: number`, `onChange(number)` | `step` (default 1); existing numeric behavior |
+| `Range` | `value/min/max: number`, `onChange(number)` | `step` (default 1), `unit?: string` |
+
+Give a quantity its unit, for example `unit="jobs/min"`. The label remains stable.
+The linked output shows the value and unit, and the slider exposes the same text
+through `aria-valuetext`. Supply a numeric value on the step grid between the
+bounds. Keep the 40 px input target even if the visible track is thinner.
 
 Options are `{value: string, label: string, disabled?: boolean}`. Radio options may
 add `description`. Values/labels are nonempty; values are unique. Limits: 12 radios

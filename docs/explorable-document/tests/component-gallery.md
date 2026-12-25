@@ -70,10 +70,10 @@ adding a visual button alone would not implement them.
    and code/JSON panel. A bounded, reader-triggered clipboard bridge is a separate
    proposal. Artifact-specific calculation logic should remain outside these helpers.
 
-Concept grids, colored spectra, simple tables and timelines can begin as documented
-recipes. A reusable stepper becomes worthwhile when focus, navigation and step-state
-behavior recur. This study proposes these additions; it does not approve or implement
-the next component tranche.
+4. **Implemented in 0.5.0** — Simulator, Inspector and Walkthrough. The three
+   starters exercise these patterns and the XY chart reuses Inspector.
+
+Concept grids, colored spectra, simple tables and timelines remain recipes.
 
 ## Verification and its limits
 
@@ -158,3 +158,19 @@ Native Safari/manual screen-reader acceptance is not claimed.
 Source, screenshots and sanitized saved-artifact metadata live in
 `_playground/2026-10-25_form-code-utilities/`. The example/gallery metadata files
 identify immutable revisions with archived source, runtime and hash-bound evidence.
+
+## Reader revision — runtime 0.5.0
+
+A working copy of the gallery uses a labeled example picker on narrow screens
+and the existing 13 buttons on wide screens. The picker and buttons select the
+same panel and close any open reference. The gallery remains a local study.
+The shipped [authoring guide](../../../plugins/experiment/skills/explorable-document/references/visual-patterns.md)
+describes the pattern without bundling the original screenshots.
+
+The 40 existing scenarios passed against this copy. A separate Chromium pass
+opened all 13 panels at 320, 390, 768 and 1280 px in both themes. Across the 104
+views there was no horizontal page overflow or kit diagnostic. The 390 and 1280
+views also had no serious or critical axe findings. This checks opening states
+and the example chooser. It does not exercise every possible combination of
+panel values. The [reader tracker](../progress/reader-ergonomics.md) links
+the maintained test instructions.

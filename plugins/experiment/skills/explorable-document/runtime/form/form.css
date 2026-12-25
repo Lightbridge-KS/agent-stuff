@@ -6,6 +6,26 @@
   font-weight: 600;
   margin-bottom: 8px;
 }
+.ed-field-heading {
+  align-items: baseline;
+  flex-wrap: wrap;
+  row-gap: 0;
+  overflow-wrap: anywhere;
+}
+.ed-field-heading:has(output) .ed-field-label {
+  margin-bottom: 0;
+}
+.ed-field-heading output {
+  color: var(--blue);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.ed-field-heading output small {
+  font-weight: 450;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
 .ed-field-required {
   color: var(--muted);
   font-size: 0.75rem;

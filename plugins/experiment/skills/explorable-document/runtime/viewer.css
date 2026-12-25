@@ -1,67 +1,119 @@
 header {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(0, 720px) minmax(180px, 1fr);
-  gap: 12px;
-  max-width: 1280px;
-  margin: auto;
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--border);
-}
-.header-copy {
-  grid-column: 2;
-  grid-row: 1;
+  grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr) minmax(140px, 1fr);
+  gap: 0 12px;
+  align-items: center;
   text-align: center;
-  min-width: 0;
+  padding: 10px clamp(16px, 3vw, 42px);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.header-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 4px;
+}
+#details-toggle {
+  background: transparent;
+  padding: 0 6px 0 0;
+  border: none;
+  border-radius: 4px;
+  color: inherit;
+  min-height: 42px;
+}
+#details-toggle:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+#details-toggle::after,
+.header-tools::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  margin-left: 8px;
+  transform: translateY(-3px) rotate(45deg);
+  pointer-events: none;
+}
+#details-toggle[aria-expanded="true"]::after {
+  transform: rotate(225deg);
+}
+.header-actions {
+  display: contents;
 }
 .header-tools {
   position: relative;
   grid-column: 3;
   grid-row: 1;
   justify-self: end;
-  align-self: start;
-  white-space: nowrap;
+  color: var(--text);
 }
 .header-tools::after {
-  content: "";
   position: absolute;
   top: 50%;
   right: 16px;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
   transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
 }
 #theme {
   appearance: none;
   padding-right: 36px;
+  min-height: 42px;
+  background: var(--panel);
 }
 header h1 {
-  font-size: 1.15rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
   margin: 0;
 }
-header p {
-  margin: 8px auto;
-  font-size: 0.9rem;
-  color: var(--muted);
+#share,
+header > :is(#details, p) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  margin: 6px 0 0;
+}
+@media (min-width: 1024px) {
+  header:has(#share:not([hidden])) {
+    grid-template-columns: minmax(292px, 1fr) minmax(0, 2fr) minmax(292px, 1fr);
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  #share {
+    margin: 0;
+  }
+}
+#details {
+  border-top: 1px solid var(--border);
+  width: 100%;
+  padding-top: 4px;
+}
+#details p {
+  margin: 6px auto;
 }
 #identity {
   font-family: ui-monospace, monospace;
-  font-size: 0.7rem;
-  overflow-wrap: anywhere;
-  color: var(--muted);
+  font-size: 0.78rem;
 }
-#status {
-  max-width: 1280px;
-  margin: auto;
-  padding: 12px 24px;
-  font-size: 0.85rem;
-  text-align: center;
-  color: #888;
+#warning {
+  color: var(--orange);
 }
-:root[data-theme="light"] #status {
-  color: #707070;
+#notice {
+  color: var(--text);
+}
+header p:empty,
+#receipt:empty {
+  display: none;
 }
 iframe {
   width: 100%;
@@ -69,51 +121,147 @@ iframe {
   border: 0;
   display: block;
 }
+#fallback {
+  max-width: 960px;
+  margin: 24px auto;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
 dialog {
-  width: min(90vw, 700px);
-  max-height: 85vh;
+  width: min(calc(100% - 24px), 680px);
+  max-width: none;
+  max-height: 92dvh;
   overflow: auto;
   color: var(--text);
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 20px;
   padding: 24px;
+  overflow-wrap: anywhere;
 }
 dialog::backdrop {
   background: #0009;
 }
-dialog pre {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 40vh;
+dialog h2 {
+  margin: 0;
 }
-dialog textarea {
+dialog button {
+  min-height: 42px;
+}
+#review {
+  --inset: clamp(14px, 3vw, 24px);
+  padding: 0;
+  overscroll-behavior: contain;
+}
+#review[open] {
+  display: grid;
+  grid-template-rows: auto minmax(48px, 1fr) auto;
+}
+.review-title,
+.review-footer {
+  padding: 12px var(--inset);
+}
+.review-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.review-title h2 {
+  font-size: 1.2rem;
+}
+#review-body {
+  min-width: 0;
+  overflow: auto;
+  padding: 0 var(--inset) 14px;
+}
+#review-help {
+  color: var(--muted);
+  margin: 12px 0;
+}
+#snapshot {
+  display: block;
   width: 100%;
+  resize: vertical;
+  background: var(--raised);
+  font-family: ui-monospace, monospace;
+  white-space: pre-wrap;
+  max-height: 36dvh;
+  margin: 0 0 16px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
-#link {
-  overflow-wrap: anywhere;
+#comment {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  resize: vertical;
 }
-#fallback {
-  max-width: 960px;
-  margin: 24px auto;
-  padding: 24px;
+.review-footer {
+  border-top: 1px solid var(--border);
 }
-label {
-  display: inline-block;
+#receipt {
+  font-size: 0.9rem;
+  max-height: 14dvh;
+  overflow: auto;
+  margin: 0 0 10px;
 }
-button,
-select {
-  min-height: 40px;
+#review .actions {
+  gap: 8px;
 }
-@media (max-width: 800px) {
+#review button {
+  font-size: 0.9rem;
+}
+#submit,
+#submit[hidden] + #download {
+  color: var(--canvas);
+  background: var(--blue);
+  border-color: var(--blue);
+  font-weight: 600;
+}
+@media (max-width: 640px) {
   header {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: 1fr auto;
+    padding: 6px 16px 12px;
+  }
+  header h1 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 6px;
   }
   .header-tools {
-    grid-column: 1;
+    grid-column: 2;
+    grid-row: 1;
   }
-  .header-copy {
-    grid-column: 1;
-    grid-row: 2;
+  #review button {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+  #review .review-footer button {
+    flex: 1 1 auto;
+  }
+}
+@media (max-height: 480px) {
+  .review-title,
+  .review-footer {
+    padding-block: 6px;
+  }
+  #review .actions {
+    gap: 4px;
+  }
+  #review button {
+    padding: 5px 8px;
+  }
+}
+@media (max-height: 640px) {
+  #review-help {
+    font-size: 0.875rem;
+    margin-block: 8px;
+  }
+  #snapshot {
+    max-height: 26dvh;
+    margin-bottom: 10px;
   }
 }

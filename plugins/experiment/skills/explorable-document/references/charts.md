@@ -64,7 +64,8 @@ show `<0.1%`. The exact table preserves the supplied number representation.
   call the parent during render. Parts charts do not accept selection props.
 - Native category select and Previous/Next operate the persistent inspector. Tab
   visits ordinary controls, not hundreds of SVG points. Native select keyboard
-  behavior follows the browser/platform. Boundaries disable Previous/Next.
+  behavior follows the browser/platform. When a navigation button reaches its
+  disabled boundary, focus returns to the category picker.
 - Mouse preview does not change pinned selection or focus. Leaving restores the
   pinned value; control actions clear preview. Click/tap selects the nearest category
   inside the plot; touch scrolling/cancellation does not commit a selection.
@@ -84,9 +85,11 @@ and all-zero data have defined behavior. Empty/all-null lines show an empty stat
 zero parts total has no proportions. Invalid shapes/IDs/values/scales get diagnostics.
 Fix the data or domain; do not suppress those messages or silently drop observations.
 
-The frame provides a meaningful summary, named SVG, text legend, persistent readout,
-polite announcements for explicit selection and an exact table with caption/scoped
-headers. Hover does not announce continuously. This foundation still needs truthful
+The XY readout follows the plot immediately, before the category controls. The
+frame omits a single-series legend only if its label repeats the Y-axis label.
+Other legends stay visible. The frame provides a named SVG, polite announcements
+for explicit selection and an exact table with caption and scoped headers.
+Hover does not announce continuously. This foundation still needs truthful
 summary/provenance and checks of the actual content. Formatting is for presentation;
 calculations use source numbers and the table preserves unrounded values.
 

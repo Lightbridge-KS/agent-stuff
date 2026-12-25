@@ -4,8 +4,10 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useRef,
   useState,
 } from "react";
+import { Inspector } from "../patterns";
 import { ChartContext, type SelectionChange } from "./context";
 import {
   type ChartData,
@@ -61,6 +63,12 @@ export function ChartDiagnostic({ children }: { children: ReactNode }) {
   );
 }
 function Legend({ data }: { data: ChartData }) {
+  if (
+    data.kind === "xy" &&
+    data.series.length === 1 &&
+    data.series[0].label === data.y.label
+  )
+    return null;
   if (data.kind === "xy")
     return (
       <ul className="ed-chart-legend" aria-label="Series">
@@ -185,6 +193,7 @@ function reading(data: XYData, id: string | null): string {
 export function ChartFrame(props: ChartFrameProps) {
   const { title, summary, children, controls, note, className = "" } = props;
   const id = useId();
+  const picker = useRef<HTMLSelectElement>(null);
   const validation = validateData(props.data);
   const data = validation ? null : props.data;
   const items = data?.kind === "xy" ? data.x.items : [];
@@ -262,6 +271,11 @@ export function ChartFrame(props: ChartFrameProps) {
     setAnnouncement(reading(data, item));
   };
   const index = items.findIndex((i) => i.id === selected);
+  const plot = <div className="ed-chart-plot">{children}</div>;
+  function navigate(next: number): void {
+    inspect(items[next].id, "control");
+    if (next === 0 || next === items.length - 1) picker.current?.focus();
+  }
   return (
     <figure
       className={`figure ed-chart-frame ${className}`}
@@ -292,52 +306,62 @@ export function ChartFrame(props: ChartFrameProps) {
               preview: (item) => setHover(item ? { key, id: item } : null),
             }}
           >
-            <div className="ed-chart-plot">{children}</div>
-            <Legend data={data} />
-            {data.kind === "xy" && (
-              <>
-                <div className="ed-chart-inspect">
-                  <label htmlFor={`${id}-inspect`}>
-                    Inspect {data.x.label}
-                    <select
-                      id={`${id}-inspect`}
-                      value={selected || ""}
-                      disabled={!items.length}
-                      onChange={(e) => inspect(e.target.value, "control")}
-                    >
-                      <option value="" disabled>
-                        Choose an observation
-                      </option>
-                      {items.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="ed-chart-navigation">
-                    <button
-                      type="button"
-                      disabled={index <= 0}
-                      onClick={() => inspect(items[index - 1].id, "control")}
-                    >
-                      Previous
-                    </button>
-                    <button
-                      type="button"
-                      disabled={index < 0 || index >= items.length - 1}
-                      onClick={() => inspect(items[index + 1].id, "control")}
-                    >
-                      Next
-                    </button>
+            {data.kind === "xy" ? (
+              <Inspector
+                label={`Inspect ${data.x.label}`}
+                announce={false}
+                readout={
+                  <div className="ed-chart-readout">
+                    {preview ? "Preview" : "Selected"} ·{" "}
+                    {reading(data, preview || selected)}
                   </div>
-                </div>
-                <div className="ed-chart-readout" aria-live="off">
-                  {preview ? "Preview" : "Selected"} ·{" "}
-                  {reading(data, preview || selected)}
-                </div>
-              </>
+                }
+                controls={
+                  <div className="ed-chart-inspect">
+                    <label htmlFor={`${id}-inspect`}>
+                      Inspect {data.x.label}
+                      <select
+                        ref={picker}
+                        id={`${id}-inspect`}
+                        value={selected || ""}
+                        disabled={!items.length}
+                        onChange={(e) => inspect(e.target.value, "control")}
+                      >
+                        <option value="" disabled>
+                          Choose an observation
+                        </option>
+                        {items.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="ed-chart-navigation">
+                      <button
+                        type="button"
+                        disabled={index <= 0}
+                        onClick={() => navigate(index - 1)}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={index < 0 || index >= items.length - 1}
+                        onClick={() => navigate(index + 1)}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                }
+              >
+                {plot}
+              </Inspector>
+            ) : (
+              plot
             )}
+            <Legend data={data} />
             <ExactTable data={data} title={title} id={`${id}-table`} />
           </ChartContext.Provider>
         )

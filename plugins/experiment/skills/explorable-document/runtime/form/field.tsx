@@ -94,15 +94,17 @@ export function FieldShell({
 }) {
   return (
     <div className={`ed-field control ${props.className || ""}`}>
-      <label className="ed-field-label" htmlFor={ids.id}>
-        <span>
-          {props.label}
-          {props.required && (
-            <span className="ed-field-required"> · Required</span>
-          )}
-        </span>
+      <div className="ed-field-heading">
+        <label className="ed-field-label" htmlFor={ids.id}>
+          <span>
+            {props.label}
+            {props.required && (
+              <span className="ed-field-required"> · Required</span>
+            )}
+          </span>
+        </label>
         {output}
-      </label>
+      </div>
       {children}
       <FieldMessages props={props} ids={ids} reservedError={reservedError} />
     </div>

@@ -20,6 +20,9 @@ Runtime 0.3.0 extension: [accessible chart frame](chart-frame.md), with bounded 
 
 Runtime 0.4.0 extension: [form and code utilities](form-code-utilities.md) — controlled native fields, raw numeric drafts and selectable source/JSON panels. Acceptance is tracked in [F1–F4](../progress/form-code-utilities.md).
 
+Runtime 0.5.0 brings the first action and its result together. See
+[reader ergonomics](../progress/reader-ergonomics.md) for scope and acceptance.
+
 ## 1. Decision summary
 
 `explorable-document` produces source-backed explanations that a reader can explore
@@ -127,7 +130,7 @@ the v1 shape, with handoff omitted intentionally:
       "id": "arrival-rate",
       "trigger": "Change arrival rate",
       "input_schema": {"type": "number", "minimum": 0, "maximum": 20},
-      "outputs": ["queue-diagram", "scenario-summary"],
+      "outputs": ["offered-load", "scenario-summary"],
       "expected": "Both views reflect the current rate and show overload explicitly"
     }
   ]
@@ -165,6 +168,13 @@ Every primary interaction must have evidence before an artifact is called verifi
 Initial state lives in component/model code; avoid duplicating mutable defaults in
 metadata. Invalid input, empty selection, reset, and edge-case results are explicit
 behaviors rather than fabricated successes.
+
+For a document that opens with an interaction, `checks.json` can identify the
+controls, result and recovery action in `first_screen`. The document frame grows
+with the article, so the browser measures each complete element against the
+outer viewport and checks for clipping. Keep this optional for long-form prose.
+The [runner contract](../../../plugins/experiment/skills/explorable-document/references/verification.md)
+defines bounds and evidence.
 
 ### Build and dependencies
 
@@ -247,6 +257,15 @@ controls before adding elaborate interactions. Source order is reading order; fi
 need an accessible description or equivalent table/text, and animation respects
 reduced-motion preferences. Document CSS stays inside the frame.
 
+Three controlled [reader patterns](../../../plugins/experiment/skills/explorable-document/references/visual-patterns.md)
+share common layout and navigation. The document owns data, calculations and state.
+
+| Pattern | Placement and reading order | Interaction |
+|---|---|---|
+| Simulator | Inputs, values with units, interpretation, Reset in one panel | Name the state in words. Update the results together. Restore all inputs on Reset. |
+| Inspector | Plot or table, current readout, optional controls | Keep selection visible after focus leaves. Announce explicit choices separately from pointer previews. |
+| Walkthrough | Step chooser, progress and heading, explanation, actions | Show up to four choices in a single row. Use a native picker in narrow containers or for longer sequences. Move focus to the heading when Back or Next becomes disabled. |
+
 Two initial presets: `article` for prose with embedded visual panels, and `workspace`
 for a wider coordinated view. Both stack on narrow screens. They are layout starting
 points, not a catalog restriction on custom document content.
@@ -290,11 +309,12 @@ Use shared semantic CSS variables for canvas, panel, border, text, muted text, f
 selection, and diagram accents. All document primitives and the trusted viewer consume
 their appropriate theme values; actual values are owned by the maintained runtime.
 
-The viewer title, subtitle, and reference line are centered. The theme control sits
-at the top right; on narrow screens it occupies a separate row above the centered
-identity block so controls and text never overlap. The theme selector uses an
-accessible name without a visible helper label; the status line is centered and
-uses quieter gray text with readable contrast in both themes.
+Center the viewer title between status and the top-right theme control. At
+narrow widths the title gets its own row. Place the optional snapshot action
+beside the theme on wide screens and below the title when space is limited.
+Keep the summary, check result, artifact ID, source format and runtime version
+in Details. Show failures and missing checks even when Details is closed.
+Readiness and browser verification are independent.
 
 **Typography and shape.** Use a locally available system sans-serif stack and monospace
 for code. Establish hierarchy through size, weight, and spacing; use generously rounded
@@ -430,10 +450,13 @@ sequenceDiagram
     Store-->>Agent: Payloads and next cursor
 ```
 
-Review freezes the payload; further exploration cannot silently alter what Submit
-sends. Refreshing the review explicitly requests a new snapshot. Comments are typed
-in the trusted shell. The document cannot confirm a submission, forge a durable
-receipt, or directly invoke the write route.
+The reviewed values stay frozen while exploration continues. Refresh requests
+another snapshot. Successful refresh replaces the values, keeps the comment and
+enables editing. A failed refresh retains the previous copy. Saving freezes the
+comment with those values for identical retries. Close and Escape discard the
+draft and invalidate late UI updates. A request already sent can still complete.
+Keep the Close button and footer actions outside the scrolling review body.
+Only the trusted shell handles comments and receipts.
 
 The server owns artifact ID, revision/hash, schema version, submission ID, and time.
 Validate values against that exact revision's schema. Retries with the same
@@ -702,9 +725,10 @@ remaining Safari coverage limits are recorded in the progress tracker.
 
 ## 13. Implemented v1 profile
 
-The runtime package is 0.1.0. Node 26.7.0 and pnpm 10.18.2 are checked exactly;
-package.json/pnpm-lock.yaml own library versions. `checks.json` defines bounded
-browser scenarios (click/fill/press and exact text/value assertions). Each primary
+The original runtime was 0.1.0. The current version comes from
+[`package.json`](../../../plugins/experiment/skills/explorable-document/runtime/package.json).
+Node 26.7.0 and pnpm 10.18.2 are checked exactly. `checks.json` defines bounded
+browser scenarios (click/fill/select/press and exact text/value assertions). Each primary
 interaction needs a passing assertion scenario before browser status can be passed.
 Arbitrary authored test code is not executed on the host. Runtime maintenance tests
 exercise the illustrative pure model independently.

@@ -31,7 +31,7 @@ class Live(unittest.TestCase):
             environment = {**os.environ, "LIGHTBRIDGE_STATE_DIR": str(base / "state")}
             running = []
 
-            def command(args, cwd=base):
+            def command(args, cwd=base, expected=0):
                 result = subprocess.run(
                     args,
                     cwd=cwd,
@@ -40,11 +40,15 @@ class Live(unittest.TestCase):
                     text=True,
                     timeout=180,
                 )
-                self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+                self.assertEqual(
+                    result.returncode, expected, result.stderr + result.stdout
+                )
                 return result.stdout
 
-            def cli(*args):
-                return json.loads(command(["uv", "run", str(CLI), *args, "--json"]))
+            def cli(*args, expected=0):
+                return json.loads(
+                    command(["uv", "run", str(CLI), *args, "--json"], expected=expected)
+                )
 
             try:
                 source = base / "source"
@@ -68,6 +72,25 @@ class Live(unittest.TestCase):
                 }
                 (source / "snapshot.schema.json").write_text(json.dumps(schema))
                 checked = cli("check", str(source), "--browser")
+                preview = Path(checked["preview_path"]).with_name("artifact.json")
+                self.assertEqual(
+                    json.loads(preview.read_text())["browser_status"], "passed"
+                )
+                broken = base / "missing-target"
+                shutil.copytree(source, broken)
+                checks = json.loads((broken / "checks.json").read_text())
+                checks["first_screen"] = ["#missing-target"]
+                (broken / "checks.json").write_text(json.dumps(checks))
+                failure = cli("check", str(broken), "--browser", expected=6)
+                self.assertIn("first_screen", failure["message"])
+                diagnostics = Path(failure["diagnostics_path"])
+                failed_preview = diagnostics / "rendered/artifact.json"
+                self.assertEqual(
+                    json.loads(failed_preview.read_text())["browser_status"], "failed"
+                )
+                self.assertTrue(
+                    (diagnostics / "screenshots/390-dark-first-screen.png").is_file()
+                )
                 presented = cli(
                     "present",
                     str(source),
@@ -151,6 +174,7 @@ class Live(unittest.TestCase):
                             "status": "passed",
                             "checks": live["checks"]
                             + [
+                                "completed and failed check previews",
                                 "lineage",
                                 "standalone rebuild",
                                 "pagination",

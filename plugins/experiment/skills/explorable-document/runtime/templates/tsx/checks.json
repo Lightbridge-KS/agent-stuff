@@ -1,59 +1,35 @@
 {
   "version": 1,
+  "first_screen": ["#step-title", "#step-detail", "#step .actions"],
   "scenarios": [
     {
       "interaction": "next",
       "steps": [
-        {
-          "action": "click",
-          "selector": "button",
-          "index": 1
-        },
-        {
-          "action": "text",
-          "selector": "#step-title",
-          "value": "2. Build"
-        }
+        { "action": "press", "selector": ".ed-step-next", "value": "Enter" },
+        { "action": "text", "selector": "#step-title", "value": "Build" }
       ]
     },
     {
       "interaction": "back",
       "steps": [
-        {
-          "action": "click",
-          "selector": "button",
-          "index": 1
-        },
-        {
-          "action": "click",
-          "selector": "button",
-          "index": 0
-        },
-        {
-          "action": "text",
-          "selector": "#step-title",
-          "value": "1. Author"
-        }
+        { "action": "click", "selector": ".ed-step-next" },
+        { "action": "click", "selector": "#step .actions button" },
+        { "action": "text", "selector": "#step-title", "value": "Author" }
+      ]
+    },
+    {
+      "interaction": "jump",
+      "steps": [
+        { "action": "click", "selector": ".ed-step-list button", "index": 3 },
+        { "action": "text", "selector": "#step-title", "value": "Review" }
       ]
     },
     {
       "interaction": "reset",
       "steps": [
-        {
-          "action": "click",
-          "selector": "button",
-          "index": 1
-        },
-        {
-          "action": "click",
-          "selector": "button",
-          "index": 2
-        },
-        {
-          "action": "text",
-          "selector": "#step-title",
-          "value": "1. Author"
-        }
+        { "action": "click", "selector": ".ed-step-next" },
+        { "action": "click", "selector": "#step .actions button:last-child" },
+        { "action": "text", "selector": "#step-title", "value": "Author" }
       ]
     }
   ]

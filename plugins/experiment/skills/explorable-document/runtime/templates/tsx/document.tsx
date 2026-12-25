@@ -1,72 +1,42 @@
-import { Figure } from "@explorable/kit";
+import { Walkthrough } from "@explorable/kit";
 import { useState } from "react";
 
 const steps = [
   {
     title: "Author",
-    detail: "Write the explanation and declare useful interactions.",
+    detail:
+      "Choose the question. Decide what the reader can change and which results should update.",
   },
   {
     title: "Build",
-    detail: "Compile the fixed source and check its contracts.",
+    detail:
+      "Compile the document and test its interactions. Check that the first screen shows both the controls and their effects.",
   },
   {
     title: "Explore",
-    detail: "Use local controls to examine the explanation.",
+    detail:
+      "Change an input and inspect the result. Reloading the page restores the original inputs.",
   },
   {
     title: "Review",
-    detail: "Optionally review a frozen snapshot before sharing.",
+    detail:
+      "If the document supports snapshots, inspect a frozen copy before saving or downloading it. Sharing is optional.",
   },
 ];
-export default function Walkthrough() {
+
+export default function Lifecycle() {
   const [step, setStep] = useState(0);
   return (
     <>
       <h1>From explanation to exploration</h1>
-      <p>
-        Each step has a different responsibility. Move through them in order or
-        reset to the beginning.
-      </p>
-      <Figure caption="The active step is numbered and labeled, independently of color.">
-        <ol className="grid">
-          {steps.map((item, index) => (
-            <li
-              key={item.title}
-              className="node"
-              aria-current={step === index ? "step" : undefined}
-            >
-              <strong>{item.title}</strong>
-              {step === index && <p>Current step</p>}
-            </li>
-          ))}
-        </ol>
-      </Figure>
-      <h2 id="step-title">
-        {step + 1}. {steps[step].title}
-      </h2>
-      <p id="step-detail" aria-live="polite">
-        {steps[step].detail}
-      </p>
-      <div className="actions">
-        <button
-          type="button"
-          disabled={step === 0}
-          onClick={() => setStep(step - 1)}
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          disabled={step === steps.length - 1}
-          onClick={() => setStep(step + 1)}
-        >
-          Next
-        </button>
-        <button type="button" onClick={() => setStep(0)}>
-          Reset
-        </button>
-      </div>
+      <p>Follow the four stages in order or jump to a stage.</p>
+      <Walkthrough
+        label="Document lifecycle"
+        id="step"
+        steps={steps}
+        index={step}
+        onChange={setStep}
+      />
     </>
   );
 }
