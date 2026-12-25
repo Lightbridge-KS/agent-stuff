@@ -66,6 +66,18 @@ non-coding agents, prune explicit.
 - [ ] Fresh DSH session verifies linked prompt and skill loading. Filesystem
   delivery is verified; runtime discovery is not yet verified.
 
+## Pi Roam target — 2026-12-25
+
+- [x] Add the `pi-roam` target at `~/.config/pi/skills` with `like = "claude"`; the Pi
+  CLI keeps `pi`.
+- [x] Fix hyphenated target flags. `--pi-roam` was parsed but never matched its
+  target, so the installer fell back to Claude. A regression test covers it.
+- [x] `skill-vendor` audits the directory when it exists.
+- [x] `change-review` dispatches on Pi Roam; see the
+  [change-review tracker](../../change-review/progress/v1.md).
+- [ ] Fresh Pi Roam session loads the installed skills.
+- Hooks have no Pi Roam registration; that needs a separate plugin.
+
 ## Confirmed contracts
 
 - Absent file, or absent block, means `include = ["*"]`: a tree without a profile installs everything everywhere, as before.

@@ -6,8 +6,8 @@ Reusable building blocks for AI coding agents — **skills**, standalone **scrip
 **hooks** — written once and shared everywhere.
 
 Works with [Claude Code](https://docs.claude.com/en/docs/claude-code),
-[Codex](https://developers.openai.com/codex/), [Pi](https://github.com/), DeepSeek Harness, and any agent
-that reads skills from a directory. A skill is a plain `SKILL.md`; the installer projects
+[Codex](https://developers.openai.com/codex/), [Pi](https://github.com/), Pi Roam, DeepSeek Harness, and any
+agent that reads skills from a directory. A skill is a plain `SKILL.md`; the installer projects
 the same source files into whichever agents you use.
 
 ```
@@ -56,6 +56,7 @@ Target specific agents (combine freely), or any directory:
 uv run bin/install.py --claude                 # ~/.claude/skills      (Claude Code)
 uv run bin/install.py --codex                  # ~/.codex/skills       (Codex)
 uv run bin/install.py --pi                      # ~/.pi/agent/skills    (Pi)
+uv run bin/install.py --pi-roam                 # ~/.config/pi/skills  (Pi Roam)
 uv run bin/install.py --dsh                     # ~/.dsh/skills         (DeepSeek Harness)
 uv run bin/install.py --agents                  # ~/.agents/skills      (shared convention)
 uv run bin/install.py --toro                    # Toro's OpenClaw workspace skills
@@ -86,6 +87,13 @@ repository renders its prompt independently as `dist/dsh.md`. Installation and
 `--check` verify filesystem delivery; confirm prompt and skill loading in a fresh
 DSH session before claiming runtime acceptance.
 
+Pi Roam is a separate target from the Pi CLI: `--pi-roam` writes to
+`~/.config/pi/skills` and inherits the Claude skill selection. Pi Roam also reads
+`~/.agents/skills`; when both hold a skill with the same name, it uses the
+`~/.config/pi/skills` one. The target supplies skills only. The hooks below have no
+Pi Roam registration. Its user instructions come from `~/.config/pi/AGENTS.md`,
+which this installer does not write.
+
 Toro inherits the Codex profile, including coding skills; the shared `agents` target
 continues to exclude `coding/*`. OpenClaw workspace symlinks also require the canonical
 content root in `skills.load.allowSymlinkTargets`. Agent skill allowlists are a separate
@@ -115,7 +123,9 @@ owns fixes and delivery. The
 [`change-review`](plugins/coding/skills/change-review/SKILL.md) skill holds the
 protocol; the `pr` skill runs it before each commit of durable work. Codex uses
 `change-reviewer-codex-docs` for documentation-only changes because native role
-model and effort pins take precedence over spawn overrides.
+model and effort pins take precedence over spawn overrides. Pi Roam has no agent
+definitions; there the skill starts a fresh subagent from its own
+[reviewer file](plugins/coding/skills/change-review/references/pi-roam-reviewer.md).
 
 ### Claude Code plugin marketplace (Claude Code only)
 

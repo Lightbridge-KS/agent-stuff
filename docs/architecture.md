@@ -209,6 +209,7 @@ anywhere). Adding an agent is one TOML block, no Python change.
 [claude]  skills = "~/.claude/skills"   agents = "~/.claude/agents"
 [codex]   skills = "~/.codex/skills"    agents = "~/.codex/agents"  agent_format = "codex"  agent_mode = "copy"
 [pi]      skills = "~/.pi/agent/skills"
+[pi-roam] skills = "~/.config/pi/skills"
 [dsh]     skills = "~/.dsh/skills"
 [toro]    skills = "~/.openclaw/workspace-toro/skills"  # agent-specific workspace
 [agents]  skills = "~/.agents/skills"   # shared cross-agent convention
@@ -225,6 +226,16 @@ DSH receives the Codex skill selection through `like = "codex"`. It has no
 Its user prompt is separately rendered by `agent-instruction` to `dist/dsh.md`
 and installed as `~/.dsh/AGENTS.md`. A fresh DSH session must verify linked prompt
 and skill discovery; the installer checks delivery only.
+
+Pi Roam (`pi-roam`) and the Pi CLI (`pi`) are separate harnesses with separate
+directories. Pi Roam looks for user skills in `~/.config/pi/skills`, then in
+`~/.agents/skills`, and keeps the first skill of a given name. Its target therefore
+carries the full Claude selection and does not rely on the shared `agents` target,
+which excludes `coding/*`. It has no `agents` key: Pi Roam starts subagents from a
+task and reads no definition files. Hooks need a Pi Roam plugin; none exists here.
+For an island (`bin/island_path.py`), use the `agents` harness: in a project Pi Roam
+reads `.agents/skills` and `.pi/skills`, not `.config/pi/skills`. These loading rules
+were read from the Pi Roam prompt plugin on 2026-12-25.
 
 The `agents` entry is the emerging `~/.agents/skills` convention several tools read — one
 install there can serve more than one agent. A skill is a plain `SKILL.md`, so placement is
