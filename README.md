@@ -88,7 +88,7 @@ repository renders its prompt independently as `dist/dsh.md`. Installation and
 DSH session before claiming runtime acceptance.
 
 Pi Roam is a separate target from the Pi CLI: `--pi-roam` writes to
-`~/.config/pi/skills` and inherits the Claude skill selection. Pi Roam also reads
+`~/.config/pi/skills` and inherits the Codex skill selection. Pi Roam also reads
 `~/.agents/skills`; when both hold a skill with the same name, it uses the
 `~/.config/pi/skills` one. The target supplies skills only. The hooks below have no
 Pi Roam registration. Its user instructions come from `~/.config/pi/AGENTS.md`,
