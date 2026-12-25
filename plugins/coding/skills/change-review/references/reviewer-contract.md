@@ -1,7 +1,8 @@
 # Reviewer contract
 
 For the reviewer agent (`change-reviewer` on Claude Code; `change-reviewer-codex`
-or `change-reviewer-codex-docs` on Codex). Its definition sets the authority; this
+or `change-reviewer-codex-docs` on Codex; the [Pi Roam
+reviewer](pi-roam-reviewer.md) on Pi Roam). Its definition sets the authority; this
 file sets the input, the method, and the return.
 The main agent owns decisions, fixes, verification, and delivery.
 

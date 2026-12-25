@@ -50,8 +50,8 @@ next move.
   them; they are detached checkouts owned by the engine.
 - Authored skills (this repo's `plugins/`) are **not** the engine's business: they are
   co-shipped by co-location and served by plain symlinks.
-- All-entry checks also audit `~/.dsh/skills/` when present. Vendored delivery there
-  still requires an explicit manifest registry; named-entry checks skip this scan.
+- All-entry checks also audit `~/.dsh/skills/` and `~/.config/pi/skills/` (Pi Roam)
+  when present. Vendored delivery there still requires an explicit manifest registry; named-entry checks skip this scan.
 
 Deep docs: `scripts/skill-vendor/README.md` (usage) and `docs/skill-vendor/design.md`
 (the settled design) in the agent-stuff repo.

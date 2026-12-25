@@ -157,6 +157,25 @@ class InstallTest(unittest.TestCase):
             self.assertTrue((present / "sample" / "SKILL.md").exists())
             self.assertFalse(absent.exists())
 
+    def test_hyphenated_agent_flag_targets_its_own_directory(self):
+        # argparse stores `--pi-roam` as `pi_roam` by default; a lookup by target
+        # name then misses it and falls back to Claude.
+        with tempfile.TemporaryDirectory() as dir_:
+            base = Path(dir_)
+            claude = base / "claude" / "skills"
+            roam = base / "roam" / "skills"
+            toml = (
+                f"[claude]\nskills = {str(claude)!r}\n"
+                f"[pi-roam]\nskills = {str(roam)!r}\n"
+            )
+            repo = make_repo(base, targets_toml=toml)
+
+            result = run_install(repo, "--pi-roam", "--mode", "copy")
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((roam / "sample" / "SKILL.md").exists())
+            self.assertFalse(claude.exists())
+
     def test_hooks_render_emits_claude_and_codex(self):
         with tempfile.TemporaryDirectory() as dir_:
             repo = make_repo(Path(dir_))

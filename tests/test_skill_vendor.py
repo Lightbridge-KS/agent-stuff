@@ -41,6 +41,7 @@ _spec = importlib.util.spec_from_file_location("skill_vendor", TOOL)
 sv = importlib.util.module_from_spec(_spec)
 sys.modules["skill_vendor"] = sv  # dataclasses resolve annotations via sys.modules
 _spec.loader.exec_module(sv)
+SHIPPED_AUDIT_ONLY = list(sv.AUDIT_ONLY_REGISTRIES)  # setUp patches the module value
 
 SKILL_MD = "---\nname: {name}\ndescription: test skill\n---\n\n# {name}\n"
 
@@ -322,6 +323,11 @@ class SkillVendorCase(unittest.TestCase):
         self.assertTrue((self.reg_dsh / "x").is_dir())
         self.assertEqual(
             sv.cmd_status(["x"], self.home, as_json=False, exit_semantics=True), 0
+        )
+
+    def test_default_audit_covers_dsh_and_pi_roam(self) -> None:
+        self.assertEqual(
+            SHIPPED_AUDIT_ONLY, ["~/.dsh/skills", "~/.config/pi/skills"]
         )
 
     def test_absent_dsh_does_not_require_installation(self) -> None:

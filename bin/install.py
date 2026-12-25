@@ -576,7 +576,10 @@ def parse_args(argv: list[str], registry: dict[str, dict]) -> argparse.Namespace
     agent_group = parser.add_argument_group("agents (from bin/targets.toml)")
     for name, dirs in registry.items():
         agent_group.add_argument(
-            f"--{name}", action="store_true", help=f"Target {dirs['skills']}"
+            f"--{name}",
+            dest=name,  # keep hyphens; resolve_targets looks targets up by name
+            action="store_true",
+            help=f"Target {dirs['skills']}",
         )
     parser.add_argument(
         "--all",

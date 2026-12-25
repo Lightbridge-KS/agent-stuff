@@ -21,6 +21,9 @@ like = "claude"
 [pi]
 like = "claude"
 
+[pi-roam]
+like = "claude"
+
 [dsh]
 like = "codex"
 

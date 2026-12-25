@@ -66,8 +66,8 @@ HOME_ENV = "SKILL_VENDOR_HOME"  # override; exists so the tool is testable in is
 DEFAULT_HOME = "~/.lightbridge"
 MANIFEST_NAME = "skill-vendors.toml"
 DEFAULT_REGISTRIES = ["~/.claude/skills", "~/.codex/skills"]
-# Audit present DSH proxies without opting manifest entries into delivery there.
-AUDIT_ONLY_REGISTRIES = ["~/.dsh/skills"]
+# Audit these proxies when present, without opting manifest entries into delivery there.
+AUDIT_ONLY_REGISTRIES = ["~/.dsh/skills", "~/.config/pi/skills"]
 SEMVER = re.compile(r"\d+\.\d+\.\d+")
 
 OK, SKEW, BROKEN = 0, 1, 2

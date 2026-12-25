@@ -1,8 +1,8 @@
 ---
 name: change-review
-description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code and Codex."
+description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code, Codex and Pi Roam."
 metadata:
-  version: "2026-12-21"
+  version: "2026-12-25"
 ---
 
 # Change review
@@ -97,7 +97,7 @@ that cross files.
 
 ## 3. Dispatch
 
-Spawn the installed reviewer agent with no conversation history. Two reviewers:
+Spawn the harness's reviewer with no conversation history. Two reviewers:
 dispatch them together and wait for both. Each harness has its own agent names; the
 agent files hold the model and effort pins.
 
@@ -105,13 +105,16 @@ agent files hold the model and effort pins.
 |---|---|---|---|
 | Claude Code | `change-reviewer`, as its definition pins it | the same agent, with `model: sonnet` and `effort: high` passed at dispatch | Agent tool `subagent_type`; never a fork |
 | Codex | role `change-reviewer-codex` | role `change-reviewer-codex-docs` | the selected role with `fork_turns = "none"` |
+| Pi Roam | a subagent that follows [the Pi Roam reviewer](references/pi-roam-reviewer.md) | the same reviewer | `spawn` with `context: "fresh"` |
 
 - Claude Code registers the agent as `change-reviewer` (this repository's installer)
   or `coding:change-reviewer` (plugin marketplace). Use whichever is registered.
 - Codex role pins take precedence over spawn model and effort arguments. Select the
   role for the tier; do not try to override it.
+- Pi Roam registers no agent. Follow *Dispatch* in its reviewer file: the task is one
+  line that names the file, then the packet.
 
-Send this packet and nothing else. Resolve the paths from this skill's installed
+Send this packet and nothing else, apart from the Pi Roam line above. Resolve the paths from this skill's installed
 directory. Leave out a line that does not apply.
 
 ```text

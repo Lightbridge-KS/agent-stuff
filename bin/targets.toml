@@ -24,6 +24,11 @@ agent_mode = "copy"
 [pi]
 skills = "~/.pi/agent/skills"
 
+# Pi Roam, a separate product from the Pi CLI above. It also reads ~/.agents/skills,
+# after this directory; of two skills with one name it keeps this directory's.
+[pi-roam]
+skills = "~/.config/pi/skills"
+
 [dsh]
 skills = "~/.dsh/skills"
 
