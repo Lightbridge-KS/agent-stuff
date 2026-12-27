@@ -11,7 +11,8 @@ Claude Code plugin marketplace or a small `uv` installer.
 
 The filesystem is the index — there is no separate registry to keep in sync:
 
-- a folder under `plugins/<domain>/skills/` is a **skill** if it contains `SKILL.md`;
+- a folder under `plugins/<domain>/skills/` or `harnesses/<harness>/skills/` is a
+  **skill** if it contains `SKILL.md`;
 - a file under `plugins/<domain>/agents/` ending in `.md` (Claude) or `.toml` (Codex) is a **subagent**;
 - a folder under `scripts/` is a **tool** (carries a `README.md`);
 - a folder under `hooks/` is a **hook** (carries a `README.md` + `hook.toml`).
@@ -19,11 +20,12 @@ The filesystem is the index — there is no separate registry to keep in sync:
 ## Layout
 
 ```
-plugins/<domain>/skills/<name>/SKILL.md   # SKILLS — canonical, one folder per skill
+plugins/<domain>/skills/<name>/SKILL.md   # SHARED SKILLS — one folder per skill
+harnesses/<harness>/skills/<name>/SKILL.md  # HARNESS-ONLY SKILLS — installer only
 plugins/<domain>/agents/<name>.md|toml    # SUBAGENTS — native Claude or Codex definitions
 plugins/<domain>/.claude-plugin/plugin.json
 .claude-plugin/marketplace.json           # lists every domain plugin
-profiles.toml                             # which skills each agent receives (per-target globs)
+profiles.toml                             # shared skill selection (per-target globs)
 scripts/<tool>/                           # standalone agent CLIs (Python + uv)
 hooks/<hook>/                             # Claude Code event hooks
 bin/                                      # MACHINERY (not content): installer, validator,
@@ -35,7 +37,7 @@ docs/architecture.md                      # how and why this repo is structured
 .github/workflows/validate.yml            # CI gate on every PR and push to main
 ```
 
-Content (`plugins/`, `scripts/`, `hooks/`) is what an agent consumes; `bin/` is the
+Content (`plugins/`, `harnesses/`, `scripts/`, `hooks/`) is what an agent consumes; `bin/` is the
 machinery that ships and checks it. See `docs/architecture.md` for the rationale.
 
 ## Domain = plugin (skills)
@@ -57,6 +59,21 @@ but not yet reviewed (in-place authored, or being made ours). Same contracts and
 as every domain, plus a graduation rule: a skill here either passes review and moves to a
 proper domain, or gets deleted — it never becomes permanent by inertia. (Contrast the
 `~/.agents/skills/` shelf, which stages *third-party* copies with no ownership claim.)
+
+## Harness-only skills
+
+Keep portable decisions in a plugin (for example, `coding/subagent-routing`).
+Put instructions that require one runtime's tools under
+`harnesses/<harness>/skills/<name>/SKILL.md` (for example, OpenClaw's
+`subagent-dispatch`). Use kebab-case names and the same skill contract below.
+Skill folder names must be unique across both trees; harness-only skills must
+not shadow native agent names. No plugin manifest, marketplace entry or package.
+
+Set `harness = "<harness>"` on each matching target in `bin/targets.toml`.
+Profile globs and `like` govern shared skills only. Never use a profile, workspace
+path, or target name to infer a harness. Anonymous `--target` exports are unscoped.
+Keep Darwin explicit-only; see [OpenClaw installation](README.md#openclaw-workspaces)
+for narrow symlink trust and separate runtime verification.
 
 ## SKILL.md contract
 
@@ -165,7 +182,7 @@ Python, executed via [`uv`](https://docs.astral.sh/uv/) (self-contained scripts 
 
 - `uv run bin/validate.py` — enforce the SKILL.md + manifest + scripts/hooks contracts.
 - `--root DIR` (on `validate.py`, `install.py`, `package.py`) — serve a **second
-  content-only tree** with the same `plugins/` shape (the private castle,
+  content-only tree** with its own `plugins/` and optional `harnesses/` (the private castle,
   `../agent-stuff-private`): validate it (content mode when it has no marketplace.json),
   install from it, package from it. Machinery lives here only; content repos stay thin.
 - `uv run bin/island_path.py list|path|targets|root` — resolve an **island** (a workspace
@@ -175,16 +192,16 @@ Python, executed via [`uv`](https://docs.astral.sh/uv/) (self-contained scripts 
   into; `harnesses` there index `bin/targets.toml`, so a new `~/`-rooted target works with
   no code change. Resolution only — it never writes.
 - `uv run bin/install.py --list` — list skills, detected agents, and the profile matrix.
-- `uv run bin/install.py --all` — install each present agent's profile (`profiles.toml`;
-  no block = everything). `--all --force --prune` reconciles: relink + remove entries this
-  tree owns that the profile dropped. Ownership = symlink into `<root>/plugins/`; foreign
-  links (vendored, other trees, adopted copies) are never touched.
-- `uv run bin/install.py --check` — read-only audit of every present agent against the
-  profile; exit 1 names each `missing` / `stray` / `broken` / `foreign` entry,
-  plus `stale` native agent copies.
+- `uv run bin/install.py --all` — install auto-detected targets' shared profiles plus
+  matching harness skills. `--all --force --prune` reconciles: relink + remove unwanted
+  entries this tree owns. Pruning recognizes links into this root's `plugins/` and
+  `harnesses/`, even dangling links, and copies by catalog and frontmatter name.
+- `uv run bin/install.py --check` — read-only audit of auto-detected targets. Exit 1
+  names each `missing` / `stray` / `broken` / `foreign` entry, plus `stale` links or
+  native Codex copies. Use `--darwin --check` for the opt-in OpenClaw workspace.
 - `uv run bin/install.py --claude --codex --pi --pi-roam --dsh` — install into specific agents.
 - `uv run bin/package.py --list` — list packageable skills.
-- `uv run bin/package.py` — package every skill into `dist/` (one archive per skill).
+- `uv run bin/package.py` — package shared skills into `dist/` (one archive per skill).
 - `uv run bin/package.py <skill>` / `--domain <domain>` — package one skill or one domain.
 - `just test` — every hermetic Python suite in `tests/`. The live and browser suites have their own recipes (`just --list`), and so does the one Node suite, `tests/ui-labels/`: `just test-ui-labels-overlay` (needs `pnpm`). Individually:
   - `uv run tests/test_install.py` — installer guard + multi-agent tests.
@@ -208,7 +225,7 @@ change. A top-level `justfile` wraps the common recipes (`just validate`, `just 
 `just install`, `just test`, `just clean`).
 
 **Packaging for claude.ai.** The web app takes one skill at a time as a `.zip` (or `.skill`).
-`bin/package.py` emits one self-contained, byte-reproducible archive per skill into `dist/`
+`bin/package.py` emits one self-contained, byte-reproducible archive per shared skill into `dist/`
 (gitignored) — a single top-level folder named after the skill. Add `--skill` for a
 byte-identical `.skill`, `--versioned` to name by frontmatter `version`, `--dry-run` to
 preview. `just package` validates first.

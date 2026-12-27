@@ -4,6 +4,9 @@
 # (leading `~` is expanded). A target is considered "present" on a machine when
 # the parent of its skills dir exists, which is what `--all` uses to stay safe.
 #
+# `explicit_only = true` opts out of automatic selection (including bare --check).
+# `harness` (optional) adds skills from harnesses/<harness>/skills/ to the
+# shared profile. It belongs to the target, not to its profile or its name.
 # `agents` (optional) is the directory the agent reads subagent definitions
 # from. Its PRESENCE is what opts a target into receiving subagents — no key,
 # no subagents, no error. `agent_format` selects native files: "claude" (.md,
@@ -35,6 +38,13 @@ skills = "~/.dsh/skills"
 # Agent-specific OpenClaw workspace; not a shared OpenClaw target.
 [toro]
 skills = "~/.openclaw/workspace-toro/skills"
+harness = "openclaw"
+
+# The default OpenClaw workspace path alone does not identify Darwin.
+[darwin]
+skills = "~/.openclaw/workspace/skills"
+harness = "openclaw"
+explicit_only = true
 
 # Shared cross-agent convention — several agents read here. Installing once can
 # serve more than one tool. Included in `--all` when ~/.agents exists.

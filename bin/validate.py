@@ -5,8 +5,8 @@
 # ///
 """Validate the repo contract: skills, plugin/marketplace manifests, scripts, hooks.
 
-Source of truth for skills is `plugins/<domain>/skills/<name>/SKILL.md`. A folder
-under a plugin's `skills/` is a skill iff it contains `SKILL.md`, whose YAML
+Skills live under `plugins/<domain>/skills/` and `harnesses/<harness>/skills/`.
+A folder there is a skill iff it contains `SKILL.md`, whose YAML
 frontmatter must hold a non-empty `name` (matching the folder) and `description`.
 On top of that, this validator checks:
 
@@ -54,7 +54,7 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from install import (  # noqa: E402
     PROFILES_FILE,
-    available_skills,
+    SkillCatalog,
     load_profiles,
     load_targets,
 )
@@ -642,6 +642,8 @@ def validate_domain_manifests(repo: Repo) -> list[str]:
     per-domain manifests honest in a content-only tree (the private castle).
     """
     errors: list[str] = []
+    if not repo.plugins.is_dir():
+        return []
     for domain in sorted(repo.plugins.iterdir()):
         if not domain.is_dir() or domain.name.startswith((".", "_")):
             continue
@@ -667,8 +669,6 @@ def validate_profiles(skill_keys: set[str], repo: Repo) -> list[str]:
     Targets come from this repo's bin/targets.toml (machinery), the profile from the
     content root under validation — the same pairing the installer uses.
     """
-    if not (repo.root / PROFILES_FILE).is_file():
-        return []
     _, errors = load_profiles(repo.root, list(load_targets()), skill_keys)
     return errors
 
@@ -723,10 +723,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo = Repo(root=args.root.expanduser().resolve())
 
-    skills = available_skills(repo.plugins)
+    catalog = SkillCatalog.discover(repo.root)
+    skills = catalog.shared | catalog.scoped
     if not skills:
         print(
-            f"No plugins/*/skills/*/SKILL.md files found under {repo.root}.",
+            f"No SKILL.md files found in plugins/ or harnesses/ under {repo.root}.",
             file=sys.stderr,
         )
         return 1
@@ -741,7 +742,7 @@ def main(argv: list[str] | None = None) -> int:
     content_mode = not repo.marketplace.is_file()
 
     skill_keys = set(skills)
-    errors: list[str] = []
+    errors = catalog.name_errors(repo.root, agent_files)
     for key, folder in skills.items():
         skill_errors = validate_skill(folder / "SKILL.md", repo)
         errors += skill_errors
@@ -749,7 +750,7 @@ def main(argv: list[str] | None = None) -> int:
             errors += validate_workflow_map(folder, skill_keys, repo)
     errors += [err for path in agent_files for err in validate_subagent(path, repo)]
     errors += validate_subagent_names(agent_files, skill_keys, repo)
-    errors += validate_profiles(skill_keys, repo)
+    errors += validate_profiles(set(catalog.shared), repo)
     if content_mode:
         errors += validate_domain_manifests(repo)
     else:

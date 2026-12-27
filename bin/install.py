@@ -3,11 +3,12 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Project shared skills and subagents into one or more agents' directories.
+"""Project shared skills, harness-specific skills and native subagents.
 
-The canonical sources of truth are `plugins/<domain>/skills/<name>/SKILL.md`
-(skills — folders) and `plugins/<domain>/agents/<name>.md|toml` (native subagent
-files). This installer discovers both and either symlinks or copies them into
+The sources are `plugins/<domain>/skills/<name>/SKILL.md` (shared skills),
+`harnesses/<harness>/skills/<name>/SKILL.md` (matching targets only) and
+`plugins/<domain>/agents/<name>.md|toml` (native subagent files).
+This installer discovers them and either symlinks or copies them into
 the directories each agent reads from (flat, keyed by bare name). Subagents
 only ship to targets whose `targets.toml` entry declares an `agents` dir —
 targets without the key are skipped silently by design.
@@ -17,8 +18,8 @@ gets a matching `--<name>` flag here, and several may be combined in one run.
 
 Which skills each agent receives is data too — an optional `profiles.toml` at the
 content-tree root (one block per target: `include` / `exclude` globs over
-`<domain>/<name>`, or `like = "<target>"`). No file or no block means everything.
-Explicit skill names on the command line bypass the profile (with a notice).
+`<domain>/<name>`, or `like = "<target>"`). No file or no block means all shared
+skills. Explicit names bypass the profile with a notice, never harness scope.
 
     uv run bin/install.py --list                       # skills, agents, and the profile matrix
     uv run bin/install.py --claude                     # the Claude profile into ~/.claude/skills
@@ -32,8 +33,8 @@ Explicit skill names on the command line bypass the profile (with a notice).
     uv run bin/install.py --check                      # read-only audit; exit 1 when a registry diverges
     uv run bin/install.py --root ../agent-stuff-private --codex   # a second content-only tree
 
-Skills and subagents share one address space: `<domain>/<name>`, or the bare
-`<name>` when it is unambiguous.
+Use `<domain>/<name>`, `harnesses/<harness>/<name>`, or the bare `<name>`
+when it is unambiguous. Anonymous `--target` exports have no harness.
 
 Install mode defaults to `auto`: symlink on macOS/Linux (live edits, zero drift),
 copy on Windows where symlinks need elevated/Developer-Mode privileges. Override
@@ -41,7 +42,7 @@ with `--mode symlink|copy`. A `--force` replace is guarded so it can never delet
 the canonical source if a target happens to resolve to it.
 
 Ownership: `--prune` and `--check` only ever touch or report entries this content
-tree owns — a symlink whose real path is under `<root>/plugins/`, or (copy mode) a
+tree owns — a symlink into its `plugins/` or `harnesses/`, or (copy mode) a
 real entry named in this tree's catalog whose YAML or TOML `name` matches. Vendored
 links, other trees, adopted copies, and harness-owned dirs are foreign and ignored.
 """
@@ -69,10 +70,13 @@ PROFILES_FILE = "profiles.toml"
 PROFILE_KEYS = {"include", "exclude", "like"}
 FRONTMATTER_NAME = re.compile(r"^name:\s*(.+?)\s*$", re.MULTILINE)
 AGENT_SUFFIXES = {"claude": ".md", "codex": ".toml"}
+SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
 class Target(TypedDict):
     skills: Path
+    harness: str | None
+    explicit_only: bool
     agents: Path | None
     agent_format: str
     agent_mode: str
@@ -93,6 +97,14 @@ def load_targets() -> dict[str, Target]:
         skills = entry.get("skills") if isinstance(entry, dict) else None
         if not isinstance(skills, str) or not skills.strip():
             sys.exit(f"error: targets.toml: '{name}' is missing a string `skills` path")
+        harness = entry.get("harness")
+        if harness is not None and not (
+            isinstance(harness, str) and SLUG.fullmatch(harness)
+        ):
+            sys.exit(f"error: targets.toml: '{name}' harness must be a kebab-case name")
+        explicit_only = entry.get("explicit_only", False)
+        if not isinstance(explicit_only, bool):
+            sys.exit(f"error: targets.toml: '{name}' explicit_only must be a boolean")
         agents = entry.get("agents") if isinstance(entry, dict) else None
         if agents is not None and (not isinstance(agents, str) or not agents.strip()):
             sys.exit(f"error: targets.toml: '{name}' has a non-string `agents` path")
@@ -120,6 +132,8 @@ def load_targets() -> dict[str, Target]:
             )
         targets[name] = {
             "skills": Path(skills).expanduser(),
+            "harness": harness,
+            "explicit_only": explicit_only,
             "agents": Path(agents).expanduser() if agents else None,
             "agent_format": agent_format,
             "agent_mode": agent_mode,
@@ -247,14 +261,6 @@ def load_profiles(
     return profiles, []
 
 
-def select_for_target(
-    target: str, keys: list[str], profiles: dict[str, Profile]
-) -> list[str]:
-    """The `<domain>/<name>` keys a target receives under its profile (default: all)."""
-    profile = profiles.get(target, DEFAULT_PROFILE)
-    return [key for key in keys if profile.selects(key)]
-
-
 # ── ownership ────────────────────────────────────────────────────────────────
 
 
@@ -284,11 +290,11 @@ def frontmatter_name(path: Path) -> str | None:
 
 
 def owned_entries(
-    target_dir: Path, plugins_root: Path, catalog_names: set[str]
+    target_dir: Path, roots: tuple[Path, ...], catalog_names: set[str]
 ) -> dict[str, Path]:
     """Entries in `target_dir` that this content tree may prune or report.
 
-    A symlink is owned when its real path is under `plugins_root`. A real dir or
+    A symlink is owned when its real path is under either source root. A real dir or
     native agent file (copy mode) is owned when its name is in `catalog_names`
     and its YAML or TOML `name` matches — the one place ownership rests on the
     no-name-collision convention rather than on a path. Everything else is
@@ -299,7 +305,7 @@ def owned_entries(
     owned: dict[str, Path] = {}
     for entry in sorted(target_dir.iterdir()):
         if entry.is_symlink():
-            if is_under(entry, plugins_root):
+            if any(is_under(entry, root) for root in roots):
                 owned[entry.name] = entry
         elif entry.name not in catalog_names:
             continue
@@ -321,7 +327,7 @@ def owned_entries(
 
 def prune_dir(
     target_dir: Path,
-    plugins_root: Path,
+    roots: tuple[Path, ...],
     wanted_names: set[str],
     catalog_names: set[str],
     *,
@@ -329,7 +335,7 @@ def prune_dir(
 ) -> list[str]:
     """Remove owned entries that are not wanted. Returns the pruned entry names."""
     pruned: list[str] = []
-    for name, entry in owned_entries(target_dir, plugins_root, catalog_names).items():
+    for name, entry in owned_entries(target_dir, roots, catalog_names).items():
         if name in wanted_names:
             continue
         if dry_run:
@@ -346,7 +352,7 @@ def prune_dir(
 
 def check_dir(
     target_dir: Path,
-    plugins_root: Path,
+    roots: tuple[Path, ...],
     wanted: dict[str, str],
     catalog_names: set[str],
     sources: dict[str, Path] | None = None,
@@ -355,19 +361,25 @@ def check_dir(
 
     kinds: missing (wanted, absent) · foreign (wanted, but the name is taken by an
     entry this tree does not own) · broken (owned symlink, dangling) · stale
-    (native copy differs from source) · stray
+    (wrong link destination or native copy differs from source) · stray
     (owned, not wanted). `wanted` maps entry name -> display key.
     """
-    owned = owned_entries(target_dir, plugins_root, catalog_names)
+    owned = owned_entries(target_dir, roots, catalog_names)
     findings: list[tuple[str, str]] = []
     for name, key in sorted(wanted.items()):
         entry = target_dir / name
         if name in owned:
             if not entry.exists():
                 findings.append(("broken", key))
-            elif sources and entry.suffix == ".toml" and not entry.is_symlink():
-                if entry.read_bytes() != sources[name].read_bytes():
+            elif sources and entry.is_symlink():
+                if not same_real_path(entry, sources[name]):
                     findings.append(("stale", key))
+            elif (
+                sources
+                and entry.suffix == ".toml"
+                and entry.read_bytes() != sources[name].read_bytes()
+            ):
+                findings.append(("stale", key))
         elif entry.exists() or entry.is_symlink():
             findings.append(("foreign", key))
         else:
@@ -458,12 +470,9 @@ def print_hook_snippets() -> int:
 # ── catalog + targets ────────────────────────────────────────────────────────
 
 
-def is_present(skills_dir: Path) -> bool:
-    """True when this agent looks installed: the parent of its skills dir exists.
-
-    e.g. ~/.claude/skills -> check ~/.claude. Keeps `--all` safe to run anywhere.
-    """
-    return skills_dir.parent.exists()
+def auto_detect(target: Target) -> bool:
+    """A shared location cannot identify an explicit-only target, even if present."""
+    return not target["explicit_only"] and target["skills"].parent.exists()
 
 
 def resolve_mode(mode: str) -> str:
@@ -482,13 +491,71 @@ def same_real_path(left: Path, right: Path) -> bool:
 
 
 def available_skills(plugins_root: Path = PLUGINS_ROOT) -> dict[str, Path]:
-    """Map `<domain>/<skill>` -> source folder for every discovered skill."""
+    """Map `<domain or harness>/<skill>` -> source folder under one source root."""
     found: dict[str, Path] = {}
     for skill_md in sorted(plugins_root.glob("*/skills/*/SKILL.md")):
         folder = skill_md.parent
         domain = folder.parent.parent.name
         found[f"{domain}/{folder.name}"] = folder
     return found
+
+
+@dataclass(frozen=True)
+class SkillCatalog:
+    """Keep profile keys separate from harness capabilities, even for explicit installs."""
+
+    shared: dict[str, Path]
+    scoped: dict[str, Path]
+
+    @classmethod
+    def discover(cls, root: Path) -> SkillCatalog:
+        return cls(
+            available_skills(root / "plugins"),
+            {
+                f"harnesses/{key}": folder
+                for key, folder in available_skills(root / "harnesses").items()
+            },
+        )
+
+    def selected(self, profile: Profile, harness: str | None) -> set[str]:
+        keys = {key for key in self.shared if profile.selects(key)}
+        if harness:
+            keys.update(
+                key for key in self.scoped if key.startswith(f"harnesses/{harness}/")
+            )
+        return keys
+
+    def name_errors(self, root: Path, agents: list[Path]) -> list[str]:
+        """Flat registries cannot represent two skills with the same bare name."""
+        errors: list[str] = []
+        names: dict[str, Path] = {}
+        for key, folder in (self.shared | self.scoped).items():
+            if key in self.scoped:
+                harness = folder.parent.parent.name
+                if not SLUG.fullmatch(harness):
+                    errors.append(
+                        f"{folder.relative_to(root)}: invalid harness name '{harness}'"
+                    )
+                if not SLUG.fullmatch(folder.name):
+                    errors.append(
+                        f"{folder.relative_to(root)}: invalid skill name '{folder.name}'"
+                    )
+            name = folder.name.casefold()
+            if name in names:
+                errors.append(
+                    f"duplicate skill name '{name}': {names[name].relative_to(root)} "
+                    f"and {folder.relative_to(root)}"
+                )
+            names[name] = folder
+        # Do not introduce ambiguity with an existing native agent's bare selector.
+        for agent in agents:
+            other = names.get(agent.stem.casefold())
+            if other is not None and other in self.scoped.values():
+                errors.append(
+                    f"{agent.relative_to(root)}: '{agent.stem}' collides with "
+                    f"harness skill {other.relative_to(root)}"
+                )
+        return errors
 
 
 def available_subagents(plugins_root: Path = PLUGINS_ROOT) -> dict[str, Path]:
@@ -511,7 +578,7 @@ def resolve_selection(
     domain: str | None,
     available: dict[str, Path],
 ) -> tuple[list[str], list[str]]:
-    """Resolve user tokens (and an optional --domain) to canonical `<domain>/<name>` keys.
+    """Resolve user tokens and an optional plugin --domain to canonical keys.
 
     Works over the merged skill + subagent catalog. Returns (selected_keys,
     errors). A bare `<name>` resolves only when unique across the catalog.
@@ -520,14 +587,18 @@ def resolve_selection(
     errors: list[str] = []
 
     if domain:
-        in_domain = [key for key in available if key.split("/", 1)[0] == domain]
+        in_domain = [
+            key
+            for key in available
+            if key.count("/") == 1 and key.split("/", 1)[0] == domain
+        ]
         if not in_domain:
             errors.append(f"unknown domain: {domain}")
         selected.extend(in_domain)
 
     by_bare: dict[str, list[str]] = {}
     for key in available:
-        by_bare.setdefault(key.split("/", 1)[1], []).append(key)
+        by_bare.setdefault(key.rsplit("/", 1)[1], []).append(key)
 
     for token in tokens:
         if token in available:  # already `<domain>/<name>`
@@ -557,8 +628,8 @@ def parse_args(argv: list[str], registry: dict[str, dict]) -> argparse.Namespace
     parser.add_argument(
         "skills",
         nargs="*",
-        help="Skills/subagents to install as <domain>/<name> or bare <name> "
-        "(default: the target's profile). Explicit names bypass the profile.",
+        help="Use <domain>/<name>, harnesses/<harness>/<name>, or bare <name>. "
+        "Explicit names bypass the shared profile but never harness scope.",
     )
     parser.add_argument("--domain", help="Install everything in this plugin/domain.")
     parser.add_argument(
@@ -579,12 +650,13 @@ def parse_args(argv: list[str], registry: dict[str, dict]) -> argparse.Namespace
             f"--{name}",
             dest=name,  # keep hyphens; resolve_targets looks targets up by name
             action="store_true",
-            help=f"Target {dirs['skills']}",
+            help=f"Target {dirs['skills']}"
+            + (" (explicit only; skipped by --all)" if dirs["explicit_only"] else ""),
         )
     parser.add_argument(
         "--all",
         action="store_true",
-        help="Install into every agent present on this machine.",
+        help="Install into auto-detected agents. Explicit-only targets need their flag.",
     )
     parser.add_argument(
         "--mode",
@@ -607,7 +679,7 @@ def parse_args(argv: list[str], registry: dict[str, dict]) -> argparse.Namespace
         "--check",
         action="store_true",
         help="Read-only: report missing/stray/broken entries per target; exit 1 if any. "
-        "Without agent flags, checks every agent present.",
+        "Without agent flags, checks auto-detected targets only.",
     )
     parser.add_argument(
         "--list",
@@ -631,13 +703,15 @@ def resolve_targets(
     if args.target and (chosen or args.all):
         sys.exit("error: --target cannot be combined with agent flags or --all")
     if args.target:
-        # A custom dir receives everything flat — skills and subagents alike.
+        # A custom dir receives shared skills and native subagents, never scoped skills.
         custom = Path(args.target).expanduser()
         return [
             (
                 "target",
                 {
                     "skills": custom,
+                    "harness": None,
+                    "explicit_only": False,
                     "agents": custom,
                     "agent_format": "all",
                     "agent_mode": "auto",
@@ -649,7 +723,7 @@ def resolve_targets(
         present = [
             (name, dirs)
             for name, dirs in registry.items()
-            if is_present(dirs["skills"])
+            if auto_detect(dirs) or (dirs["explicit_only"] and name in chosen)
         ]
         if not present:
             sys.exit(
@@ -662,14 +736,21 @@ def resolve_targets(
         return [(name, registry[name]) for name in chosen]
 
     # Backward-compatible default: Claude Code.
-    if "claude" in registry:
-        return [("claude", registry["claude"])]
-    first = next(iter(registry))
-    return [(first, registry[first])]
+    defaults = [name for name, dirs in registry.items() if not dirs["explicit_only"]]
+    if not defaults:
+        sys.exit("error: all targets require an explicit agent flag")
+    name = "claude" if "claude" in defaults else defaults[0]
+    return [(name, registry[name])]
 
 
 def install_one(
-    source: Path, target_dir: Path, mode: str, *, force: bool, dry_run: bool
+    source: Path,
+    target_dir: Path,
+    mode: str,
+    *,
+    roots: tuple[Path, ...],
+    force: bool,
+    dry_run: bool,
 ) -> None:
     name = source.name
     target = target_dir / name
@@ -677,6 +758,9 @@ def install_one(
     if target.exists() or target.is_symlink():
         if not force:
             print(f"exists, skipping: {target}", file=sys.stderr)
+            return
+        if target.is_symlink() and not any(is_under(target, root) for root in roots):
+            print(f"foreign symlink, skipping: {target}", file=sys.stderr)
             return
         if not target.is_symlink() and same_real_path(source, target):
             print(f"target is source, skipping: {target}", file=sys.stderr)
@@ -702,25 +786,30 @@ def install_one(
 
 
 def print_matrix(
-    skills: dict[str, Path], registry: dict[str, dict], profiles: dict[str, Profile]
+    skills: SkillCatalog, registry: dict[str, dict], profiles: dict[str, Profile]
 ) -> None:
-    """Skill × target grid: `x` = the target's profile selects it, `.` = it does not."""
+    """Skill × target grid using exactly the same defaults as installation and audit."""
     names = list(registry)
-    width = max((len(key) for key in skills), default=5)
-    print("\nProfile matrix (x = installed by --all; targets not detected are marked):")
+    keys = sorted(skills.shared | skills.scoped)
+    selected = {
+        name: skills.selected(profiles.get(name, DEFAULT_PROFILE), dirs["harness"])
+        for name, dirs in registry.items()
+    }
+    width = max(map(len, keys), default=5)
+    print(
+        "\nProfile matrix (x = selected by profile or harness; explicit-only targets need their flag):"
+    )
     header = "  " + "skill".ljust(width) + "  " + "  ".join(names)
     print(header)
-    for key in sorted(skills):
+    for key in keys:
         cells = []
         for name in names:
-            mark = "x" if profiles.get(name, DEFAULT_PROFILE).selects(key) else "."
+            mark = "x" if key in selected[name] else "."
             cells.append(mark.center(len(name)))
         print("  " + key.ljust(width) + "  " + "  ".join(cells))
-    undetected = [
-        name for name, dirs in registry.items() if not is_present(dirs["skills"])
-    ]
+    undetected = [name for name, dirs in registry.items() if not auto_detect(dirs)]
     if undetected:
-        print(f"  (not detected on this machine: {', '.join(undetected)})")
+        print(f"  (not auto-selected on this machine: {', '.join(undetected)})")
 
 
 def use_utf8_console() -> None:
@@ -746,43 +835,48 @@ def main(argv: list[str]) -> int:
     registry = load_targets()
     args = parse_args(argv, registry)
     root = args.root.expanduser().resolve()
-    plugins_root = root / "plugins"
-    skills = available_skills(plugins_root)
-    subagents = available_subagents(plugins_root)
-    # One address space; the validator forbids a skill and a subagent sharing
-    # a `<domain>/<name>` key, so a plain merge is safe.
-    available = {**skills, **subagents}
-
     if args.hooks:
         return print_hook_snippets()
 
-    profiles, profile_errors = load_profiles(root, list(registry), set(skills))
-    if profile_errors:
-        print("\n".join(profile_errors), file=sys.stderr)
+    roots = (root / "plugins", root / "harnesses")
+    skills = SkillCatalog.discover(root)
+    subagents = available_subagents(root / "plugins")
+    name_errors = skills.name_errors(root, list(subagents.values()))
+    profiles, profile_errors = load_profiles(root, list(registry), set(skills.shared))
+    if name_errors or profile_errors:
+        print("\n".join(name_errors + profile_errors), file=sys.stderr)
         return 1
 
     if args.list:
         print("Skills:")
-        print("\n".join(f"  {key}" for key in sorted(skills)) or "  (none)")
+        print(
+            "\n".join(f"  {key}" for key in sorted(skills.shared | skills.scoped))
+            or "  (none)"
+        )
         print("\nSubagents:")
         print("\n".join(f"  {key}" for key in sorted(subagents)) or "  (none)")
         print("\nAgents (from bin/targets.toml):")
         for name, dirs in registry.items():
-            mark = "present" if is_present(dirs["skills"]) else "not detected"
+            mark = "present" if auto_detect(dirs) else "not detected"
+            if dirs["explicit_only"]:
+                mark = "explicit only"
             agents_note = (
                 f", agents: {dirs['agents']} ({dirs['agent_format']}, {dirs['agent_mode']})"
                 if dirs["agents"]
                 else ""
             )
-            print(f"  --{name:<8} {dirs['skills']}{agents_note}  [{mark}]")
-        if skills:
+            harness_note = f", harness: {dirs['harness']}" if dirs["harness"] else ""
+            print(
+                f"  --{name:<8} {dirs['skills']}{harness_note}{agents_note}  [{mark}]"
+            )
+        if skills.shared or skills.scoped:
             print_matrix(skills, registry, profiles)
         return 0
 
+    available = skills.shared | skills.scoped | subagents
     if not available:
         print(
-            f"No plugins/*/skills/*/SKILL.md or plugins/*/agents/*.md|toml files found "
-            f"under {plugins_root.parent}.",
+            f"No skills or native subagents found in plugins/ or harnesses/ under {root}.",
             file=sys.stderr,
         )
         return 1
@@ -794,37 +888,50 @@ def main(argv: list[str]) -> int:
 
     mode = resolve_mode(args.mode)
     targets = resolve_targets(args, registry)
+    if args.prune:
+        # A custom target could itself be a source folder, not a registry of copies.
+        for _, dirs in targets:
+            for dest in (dirs["skills"], dirs["agents"]):
+                if dest and any(is_under(dest, source) for source in roots):
+                    sys.exit(f"error: refusing to prune a source directory: {dest}")
 
     explicit: list[str] = []
     token_keys: set[str] = set()
     if args.skills or args.domain:
         explicit, errors = resolve_selection(args.skills, args.domain, available)
         token_keys = set(resolve_selection(args.skills, None, available)[0])
+        harnesses = {dirs["harness"] for _, dirs in targets}
+        for key in sorted(token_keys.intersection(skills.scoped)):
+            harness = skills.scoped[key].parent.parent.name
+            if harness not in harnesses:
+                errors.append(f"{key} requires a target with harness = '{harness}'")
         if errors:
             print("\n".join(errors), file=sys.stderr)
             print(f"available: {', '.join(sorted(available))}", file=sys.stderr)
             return 1
 
     # Entry names this tree could ever place in a registry (copy-mode ownership).
-    catalog_names = {key.split("/", 1)[1] for key in skills} | {
-        source.name for source in subagents.values()
-    }
+    catalog_names = {source.name for source in available.values()}
 
     diverged = False
     for label, dirs in targets:
         print(f"# {label}: {dirs['skills']}", file=sys.stderr)
-        profile_keys = set(select_for_target(label, sorted(skills), profiles))
+        profile_keys = skills.selected(
+            profiles.get(label, DEFAULT_PROFILE), dirs["harness"]
+        )
         if explicit:
-            # Explicit names bypass the profile; --domain alone stays within it.
-            selected = [
-                key
-                for key in explicit
-                if key in subagents or key in profile_keys or key in token_keys
-            ]
+            # A name can bypass a shared profile, never the target's harness.
+            selected = []
             for key in explicit:
                 if key in subagents or key in profile_keys:
-                    continue
-                if key in token_keys:
+                    selected.append(key)
+                elif key in skills.scoped:
+                    print(
+                        f"note: {key} incompatible with {label}, skipping",
+                        file=sys.stderr,
+                    )
+                elif key in token_keys:
+                    selected.append(key)
                     print(
                         f"note: {key} is outside the {label} profile", file=sys.stderr
                     )
@@ -832,6 +939,12 @@ def main(argv: list[str]) -> int:
                     print(
                         f"note: {key} excluded by the {label} profile", file=sys.stderr
                     )
+            if not selected and token_keys.intersection(skills.scoped):
+                # A mismatched harness must not turn an explicit --prune into an empty plan.
+                continue
+            if args.prune:
+                # A narrow install must not de-select the rest of the target's profile.
+                selected += sorted((profile_keys | set(subagents)) - set(selected))
         else:
             selected = sorted(profile_keys) + sorted(subagents)
 
@@ -875,7 +988,7 @@ def main(argv: list[str]) -> int:
             for dest in dests:
                 findings = check_dir(
                     dest,
-                    plugins_root,
+                    roots,
                     wanted.get(dest, {}),
                     catalog_names,
                     {
@@ -889,6 +1002,8 @@ def main(argv: list[str]) -> int:
             continue
 
         for key in selected:
+            if explicit and key not in explicit:
+                continue  # retained for pruning, not requested for installation
             source = available[key]
             dest = dirs["agents"] if key in subagents else dirs["skills"]
             if dest is None:
@@ -900,13 +1015,20 @@ def main(argv: list[str]) -> int:
                 if key in subagents and args.mode == "auto"
                 else mode
             )
-            install_one(source, dest, item_mode, force=args.force, dry_run=args.dry_run)
+            install_one(
+                source,
+                dest,
+                item_mode,
+                roots=roots,
+                force=args.force,
+                dry_run=args.dry_run,
+            )
 
         if args.prune:
             for dest in dests:
                 prune_dir(
                     dest,
-                    plugins_root,
+                    roots,
                     set(wanted.get(dest, {})),
                     catalog_names,
                     dry_run=args.dry_run,
@@ -915,8 +1037,8 @@ def main(argv: list[str]) -> int:
     if args.check:
         if diverged:
             print(
-                "registries diverge from the profile — reconcile with "
-                "`install.py --all --force --prune`",
+                "registries diverge from the profile — preview with --force --prune "
+                "--dry-run and the same target flags (use --all for auto-detection)",
                 file=sys.stderr,
             )
             return 1

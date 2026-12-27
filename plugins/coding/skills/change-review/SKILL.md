@@ -1,8 +1,8 @@
 ---
 name: change-review
-description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code, Codex and Pi Roam."
+description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code, Codex, Pi Roam and OpenClaw."
 metadata:
-  version: "2026-12-25"
+  version: "2026-12-27"
 ---
 
 # Change review
@@ -98,14 +98,15 @@ that cross files.
 ## 3. Dispatch
 
 Spawn the harness's reviewer with no conversation history. Two reviewers:
-dispatch them together and wait for both. Each harness has its own agent names; the
-agent files hold the model and effort pins.
+dispatch them together and wait for both. Native reviewer roles keep their model and effort pins.
+Runtime-specific adapters provide the same contract when no native role exists.
 
 | Harness | Default tier | Documentation-only tier | Fresh context |
 |---|---|---|---|
 | Claude Code | `change-reviewer`, as its definition pins it | the same agent, with `model: sonnet` and `effort: high` passed at dispatch | Agent tool `subagent_type`; never a fork |
 | Codex | role `change-reviewer-codex` | role `change-reviewer-codex-docs` | the selected role with `fork_turns = "none"` |
 | Pi Roam | a subagent that follows [the Pi Roam reviewer](references/pi-roam-reviewer.md) | the same reviewer | `spawn` with `context: "fresh"` |
+| OpenClaw | [OpenClaw reviewer](references/openclaw-reviewer.md) via `subagent-routing` | same risk assessment, not an automatic downgrade | `sessions_spawn` with `context: "isolated"` |
 
 - Claude Code registers the agent as `change-reviewer` (this repository's installer)
   or `coding:change-reviewer` (plugin marketplace). Use whichever is registered.
@@ -114,7 +115,12 @@ agent files hold the model and effort pins.
 - Pi Roam registers no agent. Follow *Dispatch* in its reviewer file: the task is one
   line that names the file, then the packet.
 
-Send this packet and nothing else, apart from the Pi Roam line above. Resolve the paths from this skill's installed
+- OpenClaw: follow *Dispatch* in the [OpenClaw reviewer](references/openclaw-reviewer.md),
+  including its provider, execution and [repository integrity](scripts/review_state.py)
+  checks. Those checks apply to every round. The adapter's tier escalation rule
+  takes precedence over the initial tier for higher-risk follow-up checks.
+
+Send this packet and nothing else, apart from the adapter's task line where required. Resolve the paths from this skill's installed
 directory. Leave out a line that does not apply.
 
 ```text
@@ -147,7 +153,7 @@ Re-review only:
 When dispatch fails, never substitute a fork, a different agent, or your own review:
 
 - **The agent is not registered or fails to dispatch:** report the gap and pause.
-- **Only the documentation-only tier is unavailable:** use the default tier and say so.
+- **Only the native documentation-only tier is unavailable:** use the default tier and say so.
 - **The harness has no fresh-context subagent at the outset:** skip and report
   `not reviewed`. Losing that capability during a review pauses it.
 
@@ -321,5 +327,7 @@ Unresolved: <what the human must decide, or the fact that is missing>, or `none`
   counterevidence in the line. A non-material finding names the test it failed.
 - Leave out the *Relaxation* and *Standards changed* lines when there is nothing to
   put in them.
+- For OpenClaw, retain each adapter route, execution observation and integrity
+  comparison in the session record. Surface gaps and discrepancies in the report.
 - Keep tests and review apart. Complete describes coverage, not the absence of
   defects.

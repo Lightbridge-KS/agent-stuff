@@ -16,6 +16,8 @@ jobs:
         run: uv run bin/validate.py
       - name: Run installer tests
         run: uv run tests/test_install.py
+      - name: Review-state integrity checks
+        run: uv run tests/test_review_state.py
       - name: Run hook tests
         run: uv run tests/test_hooks.py
       - name: Run lightbridge tests

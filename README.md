@@ -11,7 +11,8 @@ agent that reads skills from a directory. A skill is a plain `SKILL.md`; the ins
 the same source files into whichever agents you use.
 
 ```
-plugins/   skills, grouped by domain (each domain = a Claude Code plugin)
+plugins/   shared skills, grouped by domain (each domain = a Claude Code plugin)
+harnesses/ runtime-specific skills for matching installer targets only
 scripts/   standalone CLIs an agent runs inside the repo it's working in
 hooks/     Claude Code event hooks
 bin/       machinery: installer, validator, tests, and the agent-target registry
@@ -46,7 +47,7 @@ cd agent-stuff
 
 uv run bin/install.py --list            # skills, detected agents, and who gets what
 uv run bin/install.py --all --dry-run   # preview, no writes
-uv run bin/install.py --all             # install each present agent's profile
+uv run bin/install.py --all             # install auto-detected targets only
 uv run bin/install.py --check           # read-only audit; exit 1 when a registry diverges
 ```
 
@@ -60,6 +61,9 @@ uv run bin/install.py --pi-roam                 # ~/.config/pi/skills  (Pi Roam)
 uv run bin/install.py --dsh                     # ~/.dsh/skills         (DeepSeek Harness)
 uv run bin/install.py --agents                  # ~/.agents/skills      (shared convention)
 uv run bin/install.py --toro                    # Toro's OpenClaw workspace skills
+uv run bin/install.py --darwin --dry-run        # preview the opt-in default OpenClaw workspace
+uv run bin/install.py --darwin                  # Darwin only, never inferred from its path
+uv run bin/install.py --darwin --check          # audit this opt-in target
 uv run bin/install.py --claude --codex --pi    # several at once
 uv run bin/install.py --target ~/some/dir      # a custom directory
 
@@ -68,15 +72,23 @@ uv run bin/install.py --codex experiment/workflow-map
 uv run bin/install.py --claude --domain radiology    # a whole domain
 ```
 
-**Which skills each agent gets** is `profiles.toml` at the repo root: one block per agent
-with `include` / `exclude` globs over `<domain>/<name>`, or `like = "<agent>"`. No block
-means everything. `--all --force --prune` reconciles a registry to the profile — prune
-only ever removes entries this tree owns (symlinks into its `plugins/`), so vendored or
-hand-placed skills are left alone. Explicit skill names bypass the profile.
+**Shared skills** follow [profiles.toml](profiles.toml): one block per target with
+`include` / `exclude` globs over `<domain>/<name>`, or `like = "<target>"`.
+No block means all shared skills. Explicit names can bypass that profile.
+
+**Harness-only skills** are added when a target declares a matching `harness`
+in [bin/targets.toml](bin/targets.toml). Neither profile inheritance nor an
+explicit name grants a harness. `--domain` selects plugin content only;
+`--target DIR` never receives harness-only skills. These skills are not
+marketplace plugins or standalone upload packages.
+
+Preview reconciliation with `--all --force --prune --dry-run`. Pruning removes
+unwanted links into this checkout's `plugins/` and `harnesses/`, including broken
+links, and copies identified by catalog name and matching metadata.
 
 `--mode` defaults to `auto`: **symlink** on macOS/Linux (edits in this checkout are live),
-**copy** on Windows. Override with `--mode symlink|copy`. `--force` replaces an installed
-skill (guarded so it can never delete the source).
+**copy** on Windows. Override with `--mode symlink|copy`. `--force` refreshes an
+installed skill but skips links outside this checkout's two source trees.
 
 **Agents are configured in [`bin/targets.toml`](bin/targets.toml)** — one block per agent.
 Add a new agent there and its `--<name>` flag appears automatically; no code change.
@@ -94,10 +106,30 @@ Pi Roam is a separate target from the Pi CLI: `--pi-roam` writes to
 Pi Roam registration. Its user instructions come from `~/.config/pi/AGENTS.md`,
 which this installer does not write.
 
-Toro inherits the Codex profile, including coding skills; the shared `agents` target
-continues to exclude `coding/*`. OpenClaw workspace symlinks also require the canonical
-content root in `skills.load.allowSymlinkTargets`. Agent skill allowlists are a separate
-runtime visibility filter; installation alone does not override them. See
+### OpenClaw workspaces
+
+Darwin and Toro inherit Codex's shared profile, including
+[subagent-routing](plugins/coding/skills/subagent-routing/SKILL.md).
+Both also declare `harness = "openclaw"`, so they receive
+[subagent-dispatch](harnesses/openclaw/skills/subagent-dispatch/SKILL.md).
+Codex does not receive the OpenClaw skill. The shared `agents` target excludes
+`coding/*` and has no harness.
+
+Darwin uses the default OpenClaw workspace (`~/.openclaw/workspace/skills`), a
+path that can belong to a different agent on other machines. Only select `--darwin`
+in the intended personal account. `explicit_only = true` excludes it from `--all`,
+implicit `--check`, and default installs, even when the workspace exists. Re-run
+`--darwin` for new skills; edits to existing symlinked skills are live. No native
+subagent files are installed.
+
+OpenClaw must trust the real destinations of workspace symlinks. In
+`skills.load.allowSymlinkTargets`, allow only the needed absolute source paths
+(for example, the checkout's `plugins/` and `harnesses/openclaw/skills/`, or
+individual skill directories). Do not trust the entire checkout or add a
+global search directory. The installer does not change OpenClaw configuration.
+Agent skill allowlists can still limit visibility. For Darwin, verify
+`openclaw skills check --agent main` and check discovery in a fresh session;
+`--check` confirms filesystem delivery only. See
 [the target architecture](docs/architecture.md#multi-agent-targets-the-registry).
 
 ### Native subagents

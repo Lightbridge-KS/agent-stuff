@@ -25,8 +25,8 @@ then extended with two more kinds of content (scripts, hooks):
 
 ## Three ideas
 
-1. **Single source of truth.** Every skill has exactly one canonical home:
-   `plugins/<domain>/skills/<name>/SKILL.md`. Everything else derives from it.
+1. **Single source of truth.** Every skill has one canonical home: a shared
+   domain plugin or a harness-specific skill directory, never both.
 2. **Cheap distribution.** Skills install into a target the agent reads from — via the
    plugin system, or a small installer that symlinks (dev) or copies (portable).
 3. **Thin contract + enforcement gate.** Every skill follows a minimal frontmatter
@@ -39,6 +39,7 @@ content (the product)                     machinery (ships + checks content)
 ─────────────────────                     ─────────────────────────────────
 plugins/  →  skills + subagents, each      bin/    →  installer, validator,
              domain a plugin                          + targets.toml (agent registry)
+harnesses/ → runtime-specific skills
 scripts/  →  standalone agent CLIs         tests/  →  installer + hook + packager
 hooks/    →  SessionStart hooks (Claude               test suites
              Code + Codex)
@@ -49,8 +50,9 @@ are now **four content types** the agent consumes, and the machinery moved to `b
 the word `scripts/` can mean "things the agent runs" — matching how steipete's
 `agent-scripts` is organized.
 
-A folder under `plugins/<domain>/skills/` is a skill **iff it contains `SKILL.md`**.
-Discovery is `glob("plugins/*/skills/*/SKILL.md")` — the filesystem is the index. No
+A folder under `plugins/<domain>/skills/` or `harnesses/<harness>/skills/` is a
+skill **iff it contains `SKILL.md`**. The installer and validator glob
+`*/skills/*/SKILL.md` in both trees under the selected root. No separate skill
 registry, no manifest to keep in sync (beyond the marketplace listing of domains).
 The same "filesystem is the index" rule holds for the other types: a **file** under
 `plugins/<domain>/agents/` ending in `.md` or `.toml` is a subagent; a folder under `scripts/` is
@@ -201,9 +203,10 @@ with a real-path check so it can never delete the canonical source.
 
 Which agents the installer can target is **data, not code**: `bin/targets.toml` maps an
 agent name to the directory it reads skills from. Each entry becomes a `--<name>` flag;
-several can be combined in one run, and `--all` installs into every agent **present** on
-the machine (detected by whether the parent of its skills dir exists — so it is safe to run
-anywhere). Adding an agent is one TOML block, no Python change.
+several can be combined in one run. `--all` and unqualified `--check` detect agents
+by the presence of the skills directory's parent. `explicit_only = true` disables
+that detection and the default fallback: the matching flag is required even when
+the directory exists. Adding an agent is one TOML block, no Python change.
 
 ```toml
 [claude]  skills = "~/.claude/skills"   agents = "~/.claude/agents"
@@ -211,14 +214,34 @@ anywhere). Adding an agent is one TOML block, no Python change.
 [pi]      skills = "~/.pi/agent/skills"
 [pi-roam] skills = "~/.config/pi/skills"
 [dsh]     skills = "~/.dsh/skills"
-[toro]    skills = "~/.openclaw/workspace-toro/skills"  # agent-specific workspace
+[toro]    skills = "~/.openclaw/workspace-toro/skills"  harness = "openclaw"
+[darwin]  skills = "~/.openclaw/workspace/skills"  harness = "openclaw"  explicit_only = true
 [agents]  skills = "~/.agents/skills"   # shared cross-agent convention
 ```
+
+The optional `harness` is a kebab-case runtime identifier, not a target alias
+or a profile. Several targets can share one runtime. The installer's
+`SkillCatalog` keeps shared and harness keys distinct:
+
+- Shared skills use `<domain>/<name>`, e.g. `coding/subagent-routing`. They
+  are selected by the target's shared profile.
+- Runtime-specific skills use `harnesses/<harness>/<name>`, e.g.
+  `harnesses/openclaw/subagent-dispatch`. Add **all and only** those matching
+  the target's own `harness` after resolving its profile. Neither a default
+  profile nor `like` confers a harness. A root with no matching folder adds
+  nothing. Harnesses need no plugin manifest or marketplace entry.
+- Both use the same YAML and Markdown checks. Bare skill names must be unique
+  across both trees (also on case-insensitive filesystems). Harness-only names
+  cannot shadow native agents. The installer rejects collisions before writes.
+- Explicit bare or qualified names can narrow the set but cannot bypass scope.
+  A harness skill with no compatible selected target is an error; in a mixed
+  run, only compatible targets receive it. `--domain` names a plugin, never
+  a harness. An anonymous `--target` has no harness, regardless of its path.
 
 The optional `agents` key opts a target into native agent files. `agent_format`
 selects `.md` for `claude` or `.toml` for `codex`; omitting it preserves existing
 Claude delivery. Targets without `agents` skip subagents with a notice. A custom
-`--target` directory exports the selected content flat, including either native
+`--target` directory exports shared plugin content flat, including either native
 format; this does not imply runtime discovery.
 
 DSH receives the Codex skill selection through `like = "codex"`. It has no
@@ -246,9 +269,18 @@ library. Its profile inherits `codex`, while the shared `agents` target keeps it
 non-coding selection. It has no `agents` key: Claude custom-agent definitions are
 not OpenClaw agent definitions.
 
+Darwin also inherits `codex` for skills only. Its default OpenClaw path is not
+agent-specific, so automated fleet installs must not infer ownership. Use
+`--darwin` for installation and `--darwin --check` for audit. The workspace reads
+its engineering instructions from a separate render; this installer never writes
+the workspace entrypoint or changes OpenClaw configuration.
+
 OpenClaw installation and runtime discovery are separate checks. Workspace links
-outside the skill root require the canonical content root in
-`skills.load.allowSymlinkTargets`; do not use global `extraDirs` to bypass a
+outside the skill root require narrow absolute paths in
+`skills.load.allowSymlinkTargets`: trust only the selected source directories
+under `<root>/plugins/` and `<root>/harnesses/openclaw/skills/`. Adding a harness
+does not justify trusting `<root>/`, all harnesses, or a home directory.
+Do not use global `extraDirs` to bypass a
 target's selection. An OpenClaw agent allowlist can still hide installed skills.
 Removing that allowlist inherits the configured default (unrestricted when absent),
 including other eligible shared and bundled skills. Audit both installed links and
@@ -256,7 +288,7 @@ runtime discovery after setup.
 
 ### Profiles and reconcile (`profiles.toml`)
 
-*Which skills* each target receives is data too: an optional `profiles.toml` at the
+*Which shared skills* each target receives is data too: an optional `profiles.toml` at the
 **content-tree root** (beside `plugins/`, so a `--root` tree carries its own and private
 skill names never land in the public repo). One block per target name from
 `targets.toml`; patterns are `<domain>/<name>` globs.
@@ -268,33 +300,38 @@ skill names never land in the public repo). One block per target name from
 ```
 
 The installer and the validator share one loader (`load_profiles` in `install.py`):
-unknown targets, mixed `like`, cycles, and **dead patterns** (matching no skill) are
+unknown targets, mixed `like`, cycles, and **dead patterns** (matching no shared skill) are
 errors in both, so the file cannot rot. Explicit skill names on the command line bypass
 the profile with a notice; `--domain` stays within it. Subagents are not profiled.
 
 With a profile the installer becomes a **reconciler**, bounded by *ownership*: an entry
-is this tree's iff it is a symlink whose real path is under `<root>/plugins/` (dangling
+is this tree's iff it is a symlink whose real path is under `<root>/plugins/`
+or `<root>/harnesses/` (including skills from a previous harness; dangling
 links included — a renamed skill still resolves lexically), or, in copy mode, a real
 entry named in this tree's catalog whose YAML or TOML `name` matches (the one spot that
 rests on the no-collision convention rather than a path). Everything else — vendored
-links, other trees, adopted copies, harness dirs like `.system` — is foreign and never
-touched or reported.
+links, other trees, adopted copies, harness dirs like `.system` — is foreign and
+ignored by pruning. Audit reports a foreign entry only if it occupies a wanted name.
+Even `--force` skips a foreign symlink on a wanted name. A named or domain install
+narrows installation, not the set protected from pruning: the rest of the profile,
+matching harness skills and compatible native agents remain wanted.
 
 | verb | does | writes |
 |---|---|---|
 | `--all` / `--<agent>` | link `wanted − present` (`--force` relinks) | yes |
 | `--prune` | remove `owned − wanted` | yes, explicit only |
-| `--check` | per target: `missing` · `stray` (owned, unwanted) · `broken` (owned, dangling) · `foreign` (wanted name taken by a non-owned entry) · `stale` (native agent copy differs from source); exit 0 clean / 1 diverged | no |
+| `--check` | per target: `missing` · `stray` (owned, unwanted) · `broken` (owned, dangling) · `foreign` (wanted name taken by a non-owned entry) · `stale` (wrong link destination or changed Codex agent copy); exit 0 clean / 1 diverged | no |
 | `--list` | catalog plus a skill × target matrix | no |
 
-Two trees reconcile the same registry safely because each prunes only under its own
-`plugins/`. Fleet nodes run `install.py --all --force --prune` and verify with `--check`.
+Symlink ownership is relative to the selected `--root`, not the checkout holding
+the installer. Fleet nodes run `install.py --all --force --prune` and verify with
+`--check`. Both skip explicit-only targets unless their flags are supplied.
 
 ### Packaging for upload (`bin/package.py`)
 
 The claude.ai web app is a fourth consumer, but it takes a skill as an **uploaded file**,
-not an installed folder — and one skill at a time. `bin/package.py` discovers skills with
-the same `plugins/*/skills/*/SKILL.md` glob and zips one self-contained archive per skill
+not an installed folder — and one skill at a time. `bin/package.py` discovers only
+`plugins/*/skills/*/SKILL.md` (no harnesses) and zips one archive per shared skill
 into `dist/` (gitignored build output), keyed by the skill's bare name:
 
 ```
