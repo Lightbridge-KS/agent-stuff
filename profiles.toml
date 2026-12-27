@@ -31,6 +31,9 @@ like = "codex"
 # Toro is a coding agent; match the coding harness profile.
 like = "codex"
 
+[darwin]
+like = "codex"
+
 [agents]
 # ~/.agents/skills serves agents that are not coding-specific: drop the
 # coding-specific domains and the coding-flavoured experiments.

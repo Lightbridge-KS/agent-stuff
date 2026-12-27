@@ -24,6 +24,7 @@ install *args:
 # Run every hermetic Python test suite (live, browser, and the pnpm-based ui-labels overlay suites have their own recipes)
 test:
     uv run tests/test_install.py
+    uv run tests/test_review_state.py
     uv run tests/test_lightbridge.py
     uv run tests/test_lb_commands.py
     uv run tests/test_lb_graph.py

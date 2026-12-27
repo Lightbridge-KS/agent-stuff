@@ -75,6 +75,20 @@ class DiscoveryTest(unittest.TestCase):
         self.assertEqual(len(skills), len(skill_mds), "bare-name collision across domains")
         self.assertIn("dcmtk", skills)
 
+    def test_harness_skills_are_not_standalone_packages(self):
+        with tempfile.TemporaryDirectory() as dir_:
+            repo = make_repo(Path(dir_))
+            skill = repo / "harnesses/openclaw/skills/dispatch"
+            skill.mkdir(parents=True)
+            (skill / "SKILL.md").write_text("---\nname: dispatch\ndescription: local\n---\n")
+            listed = run_package(repo, "--list")
+            self.assertEqual(listed.returncode, 0, listed.stderr)
+            self.assertEqual(listed.stdout.splitlines(), ["sample"])
+            self.assertNotEqual(run_package(repo, "dispatch").returncode, 0)
+            result = run_package(repo)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([p.name for p in (repo / "dist").iterdir()], ["sample.zip"])
+
     def test_domain_filter(self):
         mod = load_module()
         radiology = mod.skills_in_domain("radiology")

@@ -131,6 +131,56 @@ class ValidateCase(unittest.TestCase):
         self.assertEqual(proc.returncode, 1)
         self.assertIn("must match folder name 'renamed'", proc.stderr)
 
+    def test_harness_only_tree_checks_skill_content_without_a_manifest(self) -> None:
+        root = self.base / "standalone"
+        skill = root / "harnesses/openclaw/skills/local/SKILL.md"
+        skill.parent.mkdir(parents=True)
+        skill.write_text(SKILL_MD.format(name="local"), encoding="utf-8")
+        proc = run_validate("--root", str(root))
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        skill.write_text("---\nname: other\n---\n", encoding="utf-8")
+        (skill.parent / "guide.md").write_text("</invoke>", encoding="utf-8")
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn(str(skill.relative_to(root)), proc.stderr)
+        self.assertIn("must match folder name 'local'", proc.stderr)
+        self.assertIn("missing description", proc.stderr)
+        self.assertIn("guide.md: contains tool-call artifact", proc.stderr)
+
+    def test_harness_names_and_ambiguities_report_both_sources(self) -> None:
+        root = make_tree(self.base)
+        agents = root / "plugins/demo/agents"
+        agents.mkdir()
+        (agents / "worker-role.md").write_text(SKILL_MD.format(name="worker-role"))
+        for harness, name in (
+            ("openclaw", "sample"),
+            ("openclaw", "worker-role"),
+            ("Bad_Name", "Bad_Skill"),
+        ):
+            path = root / "harnesses" / harness / "skills" / name
+            path.mkdir(parents=True)
+            (path / "SKILL.md").write_text(SKILL_MD.format(name=name))
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("duplicate skill name 'sample'", proc.stderr)
+        self.assertIn(str(Path("plugins/demo/skills/sample")), proc.stderr)
+        self.assertIn(str(Path("harnesses/openclaw/skills/sample")), proc.stderr)
+        self.assertIn("'worker-role' collides with harness skill", proc.stderr)
+        self.assertIn("invalid harness name 'Bad_Name'", proc.stderr)
+        self.assertIn("invalid skill name 'Bad_Skill'", proc.stderr)
+
+    def test_harness_only_matches_do_not_keep_shared_patterns_alive(self) -> None:
+        root = make_tree(self.base)
+        folder = root / "harnesses/openclaw/skills/dispatch"
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text(SKILL_MD.format(name="dispatch"))
+        (root / "profiles.toml").write_text('[darwin]\ninclude = ["*/dispatch"]\n')
+        proc = run_validate("--root", str(root))
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("pattern '*/dispatch' matches no skill", proc.stderr)
+
     # ── workflow-map in a relocated content tree ────────────────────────────
 
     def workflow_tree(self) -> tuple[Path, Path]:

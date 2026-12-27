@@ -157,6 +157,46 @@ class InstallTest(unittest.TestCase):
             self.assertTrue((present / "sample" / "SKILL.md").exists())
             self.assertFalse(absent.exists())
 
+    def test_explicit_only_workspace_is_never_auto_selected(self):
+        with tempfile.TemporaryDirectory() as dir_:
+            base = Path(dir_)
+            primary = base / "primary" / "skills"
+            workspace = base / "workspace" / "skills"
+            primary.parent.mkdir()
+            workspace.parent.mkdir()
+            repo = make_repo(
+                base,
+                f"[darwin]\nskills = {str(workspace)!r}\nexplicit_only = true\n"
+                f"[primary]\nskills = {str(primary)!r}\n",
+            )
+            make_agent(repo)
+            (repo / "profiles.toml").write_text('[darwin]\nlike = "primary"\n')
+            for flags in [(), ("--all", "--force", "--prune"), ("--check",)]:
+                result = run_install(repo, *flags, "--mode", "copy")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(workspace.exists())
+            self.assertTrue((primary / "sample").is_dir())
+            self.assertEqual(run_install(repo, "--darwin", "--check").returncode, 1)
+            result = run_install(repo, "--darwin", "--mode", "copy")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual([p.name for p in workspace.iterdir()], ["sample"])
+            self.assertEqual(run_install(repo, "--darwin", "--check").returncode, 0)
+            # A later fleet reconcile must not prune an existing opt-in workspace.
+            (repo / "profiles.toml").write_text("[darwin]\ninclude = []\n")
+            result = run_install(repo, "--all", "--force", "--prune", "--mode", "copy")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((workspace / "sample" / "SKILL.md").is_file())
+
+    def test_explicit_only_requires_boolean_and_cannot_be_default(self):
+        with tempfile.TemporaryDirectory() as dir_:
+            base = Path(dir_)
+            toml = f"[claude]\nskills = {str(base / 'skills')!r}\n"
+            repo = make_repo(base, toml + 'explicit_only = "false"\n')
+            self.assertIn("must be a boolean", run_install(repo, "--list").stderr)
+            (repo / "bin" / "targets.toml").write_text(toml + "explicit_only = true\n")
+            self.assertNotEqual(run_install(repo).returncode, 0)
+            self.assertFalse((base / "skills").exists())
+
     def test_hyphenated_agent_flag_targets_its_own_directory(self):
         # argparse stores `--pi-roam` as `pi_roam` by default; a lookup by target
         # name then misses it and falls back to Claude.
@@ -568,6 +608,229 @@ class ProfileTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((alpha / "hidden").exists())
             self.assertFalse((beta / "hidden").exists())
+
+
+class HarnessTest(unittest.TestCase):
+    """The target's harness is independent of profile inheritance and path detection."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name)
+        self.codex = self.base / "codex/skills"
+        self.toro = self.base / "toro/skills"
+        self.darwin = self.base / "darwin/skills"
+        self.other = self.base / "other/skills"
+        for path in (self.codex, self.toro, self.darwin, self.other):
+            path.parent.mkdir()
+        self.repo = make_repo(
+            self.base,
+            f"[codex]\nskills = '{self.codex}'\n"
+            f"[toro]\nskills = '{self.toro}'\nharness = 'openclaw'\n"
+            f"[darwin]\nskills = '{self.darwin}'\nharness = 'openclaw'\nexplicit_only = true\n"
+            f"[other]\nskills = '{self.other}'\nharness = 'another-cli'\n",
+        )
+        (self.repo / "profiles.toml").write_text(
+            '[codex]\nexclude = ["demo/*"]\n[toro]\nlike = "codex"\n'
+            '[darwin]\nlike = "codex"\n[other]\nlike = "toro"\n'
+        )
+        self.routing = add_skill(self.repo, "coding", "routing")
+        self.dispatch = self.add_scoped(self.repo, "openclaw", "dispatch")
+        self.add_scoped(self.repo, "another-cli", "different")
+
+    def add_scoped(self, root, harness, name):
+        folder = root / "harnesses" / harness / "skills" / name
+        folder.mkdir(parents=True)
+        (folder / "SKILL.md").write_text(SKILL_MD.replace("sample", name))
+        return folder
+
+    def test_matrix_and_auto_selection_use_the_target_not_its_parent_profile(self):
+        result = run_install(self.repo, "--list")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.split("Profile matrix")[1].splitlines()
+        for key, marks in {
+            "coding/routing": "xxxx",
+            "demo/sample": "....",
+            "harnesses/openclaw/dispatch": ".xx.",
+            "harnesses/another-cli/different": "...x",
+        }.items():
+            row = next(line for line in rows if key in line)
+            self.assertEqual(row.split()[1:], list(marks))
+
+        preview = run_install(self.repo, "--all", "--mode", "copy", "--dry-run")
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        self.assertIn(
+            f"would copy dispatch -> {self.toro / 'dispatch'}", preview.stdout
+        )
+        self.assertNotIn(str(self.darwin), preview.stderr + preview.stdout)
+        self.assertFalse(self.toro.exists())
+        result = run_install(self.repo, "--all", "--mode", "copy")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for dest, expected in (
+            (self.codex, {"routing"}),
+            (self.toro, {"routing", "dispatch"}),
+            (self.other, {"routing", "different"}),
+        ):
+            self.assertEqual({p.name for p in dest.iterdir()}, expected)
+        self.assertFalse(self.darwin.exists())
+        self.assertEqual(run_install(self.repo, "--check").returncode, 0)
+        check = run_install(self.repo, "--darwin", "--check")
+        self.assertEqual(check.returncode, 1)
+        self.assertIn("missing  harnesses/openclaw/dispatch", check.stdout)
+        result = run_install(self.repo, "--all", "--darwin", "--mode", "copy")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.darwin / "dispatch/SKILL.md").is_file())
+        self.assertEqual(run_install(self.repo, "--darwin", "--check").returncode, 0)
+
+    def test_explicit_names_and_domain_cannot_grant_a_harness(self):
+        custom = self.base / "custom"
+        for flags in (("--codex",), ("--other",), ("--target", str(custom))):
+            for token in ("dispatch", "harnesses/openclaw/dispatch"):
+                with self.subTest(flags=flags, token=token):
+                    result = run_install(self.repo, *flags, "--prune", token)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("openclaw", result.stderr)
+        self.assertFalse(any(p.exists() for p in (self.codex, self.other, custom)))
+        add_skill(self.repo, "openclaw", "ordinary")
+        for dest, flags in (
+            (custom, ("--target", str(custom))),
+            (self.toro, ("--toro",)),
+        ):
+            result = run_install(self.repo, *flags, "--domain", "openclaw")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual({p.name for p in dest.iterdir()}, {"ordinary"})
+        result = run_install(self.repo, "--target", str(custom))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            {p.name for p in custom.iterdir()}, {"ordinary", "routing", "sample"}
+        )
+        result = run_install(self.repo, "--all", "harnesses/openclaw/dispatch")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.toro / "dispatch/SKILL.md").exists())
+        self.assertFalse(self.codex.exists())
+        self.assertFalse(self.other.exists())
+        self.assertFalse(self.darwin.exists())
+
+    def test_root_selects_its_own_harness_with_no_plugins_or_profiles(self):
+        root = self.base / "second"
+        source = self.add_scoped(root, "openclaw", "local")
+        args = ("--root", str(root), "--darwin")
+        result = run_install(self.repo, *args, "--mode", "symlink")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual({p.name for p in self.darwin.iterdir()}, {"local"})
+        self.assertEqual((self.darwin / "local").resolve(), source.resolve())
+        self.assertEqual(run_install(self.repo, *args, "--check").returncode, 0)
+        # The other tree does not own that link, even on the same target.
+        result = run_install(self.repo, "--darwin", "--prune")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.darwin / "local").is_symlink())
+        self.assertEqual(run_install(self.repo, *args, "--check").returncode, 0)
+
+    def test_wrong_and_dangling_links_are_owned_but_foreign_links_survive(self):
+        self.toro.mkdir()
+        self.codex.mkdir()
+        (self.toro / "dispatch").symlink_to(self.routing, target_is_directory=True)
+        (self.toro / "routing").symlink_to(
+            self.dispatch.parent / "old", target_is_directory=True
+        )
+        (self.codex / "dispatch").symlink_to(self.dispatch, target_is_directory=True)
+        (self.codex / "gone").symlink_to(
+            self.dispatch.parent / "gone", target_is_directory=True
+        )
+        foreign = self.repo / "harnesses-backup/openclaw/skills/vendor"
+        (self.codex / "vendor").symlink_to(foreign, target_is_directory=True)
+        result = run_install(self.repo, "--codex", "--toro", "--check")
+        self.assertEqual(result.returncode, 1)
+        findings = {" ".join(line.split()) for line in result.stdout.splitlines()}
+        self.assertIn("toro stale harnesses/openclaw/dispatch", findings)
+        self.assertIn("toro broken coding/routing", findings)
+        self.assertIn("codex stray dispatch", findings)
+        self.assertIn("codex stray gone", findings)
+        self.assertNotIn("vendor", result.stdout)
+        args = ("--codex", "--toro", "--prune", "--force", "--mode", "symlink")
+        preview = run_install(self.repo, *args, "--dry-run")
+        self.assertIn(f"would prune {self.codex / 'gone'}", preview.stdout)
+        self.assertTrue((self.codex / "gone").is_symlink())
+        result = run_install(self.repo, *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.codex / "gone").is_symlink())
+        self.assertFalse((self.codex / "dispatch").is_symlink())
+        self.assertTrue((self.codex / "vendor").is_symlink())
+        self.assertEqual((self.toro / "dispatch").resolve(), self.dispatch.resolve())
+        self.assertEqual(
+            run_install(self.repo, "--codex", "--toro", "--check").returncode, 0
+        )
+
+    def test_force_prune_does_not_take_over_a_foreign_harness_link(self):
+        foreign = self.add_scoped(self.base / "second", "openclaw", "dispatch")
+        self.toro.mkdir()
+        link = self.toro / "dispatch"
+        link.symlink_to(foreign, target_is_directory=True)
+        result = run_install(self.repo, "--toro", "--force", "--prune")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("foreign symlink", result.stderr)
+        self.assertEqual(link.resolve(), foreign.resolve())
+        checked = run_install(self.repo, "--toro", "--check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("foreign", checked.stdout)
+
+    def test_prune_refuses_a_source_directory_as_custom_target(self):
+        result = run_install(
+            self.repo, "--target", str(self.dispatch.parent), "--prune"
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("source directory", result.stderr)
+        self.assertTrue((self.dispatch / "SKILL.md").is_file())
+
+    def test_named_prune_keeps_both_profile_and_matching_harness(self):
+        result = run_install(self.repo, "--toro", "--mode", "copy")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for token in ("routing", "dispatch"):
+            result = run_install(self.repo, "--toro", "--prune", token)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((self.toro / "dispatch").is_dir())
+            self.assertTrue((self.toro / "routing").is_dir())
+
+    def test_copy_from_previous_harness_is_stray(self):
+        result = run_install(self.repo, "--toro", "--mode", "copy")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        registry = self.repo / "bin/targets.toml"
+        registry.write_text(registry.read_text().replace("harness = 'openclaw'", ""))
+        checked = run_install(self.repo, "--toro", "--check")
+        self.assertEqual(checked.returncode, 1)
+        self.assertIn("stray", checked.stdout)
+        result = run_install(self.repo, "--toro", "--prune")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.toro / "dispatch").exists())
+        self.assertTrue((self.toro / "routing").exists())
+
+    def test_invalid_target_harness_fails_before_writing(self):
+        registry = self.repo / "bin/targets.toml"
+        valid = registry.read_text()
+        for value in (
+            "false",
+            "42",
+            "''",
+            "'  '",
+            "'../escape'",
+            "'bad/path'",
+            "'OpenClaw'",
+        ):
+            with self.subTest(value=value):
+                registry.write_text(valid.replace("'openclaw'", value))
+                result = run_install(self.repo, "--all")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("harness", result.stderr)
+                self.assertFalse(self.codex.exists())
+
+    def test_duplicate_skill_names_fail_before_selection_or_prune(self):
+        self.add_scoped(self.repo, "openclaw", "routing")
+        self.add_scoped(self.repo, "another-cli", "dispatch")
+        result = run_install(self.repo, "--all", "--prune", "coding/routing")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("duplicate skill name 'routing'", result.stderr)
+        self.assertIn("duplicate skill name 'dispatch'", result.stderr)
+        self.assertFalse(self.codex.exists())
 
 
 class NativeAgentTests(unittest.TestCase):
