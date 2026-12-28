@@ -10,7 +10,7 @@ description: >-
   inference with personal LLM API keys, use the llm-keys skill; for syncing the agent
   repos to node devices, use the fleet-sync skill.
 metadata:
-  version: "2026-10-17"
+  version: "2026-12-28"
 ---
 
 # .lightbridge config
@@ -29,8 +29,8 @@ key = root path with separators → `-`.
 `enabled = false` disables without deleting.
 
 The same tree holds durable, harness-neutral **state**: `projects/<key>/handoffs/` (the
-`handoff` skill), `projects/<key>/plans/` (approved plan-mode plans, filed by
-`hooks/plan-capture`), `projects/<key>/asks/` (every form the `ask-form` / `ask-form-qmd` CLIs
+`handoff` skill), `projects/<key>/plans/` (approved plans) and its `drafts/` subdirectory
+(recoverable OpenClaw drafts shared by linked worktrees), `projects/<key>/asks/` (every form the `ask-form` / `ask-form-qmd` CLIs
 collected, always-on; Quarto companion bundles live in `asks/_bundles/`), `projects/<key>/explorable-documents/` (explorable-document immutable source/build/evidence
 and separate optional submissions), `projects/<key>/artifacts/` (rich-document source, manifest,
 assets, and rendered HTML; saved by default), `~/.lightbridge/repos.toml` (the personal name→path repo

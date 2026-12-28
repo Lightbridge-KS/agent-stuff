@@ -32,7 +32,8 @@ than reimplementing it):
 
 Every config carries a top-level `root = "/abs/path"` key: the key encoding is lossy and a
 moved repo silently orphans its config, so `doctor` needs the original path to detect
-staleness. Readers ignore `root`.
+staleness. Normal lookup uses only the key. OpenClaw drafts also check a recorded
+root before archiving or recovering moved state.
 """
 
 from __future__ import annotations
@@ -80,6 +81,34 @@ def repo_root(start: Path) -> Path:
     if proc.returncode != 0 or not proc.stdout.strip():
         return start
     return Path(proc.stdout.strip()).resolve()
+
+
+def main_checkout(start: Path) -> Path:
+    """Opt-in identity for state shared across linked worktrees, not normal config.
+
+    Git lists the primary checkout first (the bare repository for a bare owner).
+    NUL-delimited porcelain preserves spaces, Unicode and literal backslashes.
+    """
+    root = repo_root(start)
+    info = subprocess.run(
+        ["git", "-C", str(root), "worktree", "list", "--porcelain", "-z"],
+        check=False,
+        capture_output=True,
+        timeout=10,
+    )
+    if info.returncode:
+        if any((p / ".git").exists() for p in (root, *root.parents)):
+            raise ValueError(
+                f"cannot resolve the primary checkout of {root}: {os.fsdecode(info.stderr).strip()}"
+            )
+        return root  # a non-Git folder
+    first = info.stdout.partition(b"\0")[0]
+    if not first.startswith(b"worktree "):
+        raise ValueError(f"cannot identify the primary checkout of {root}")
+    primary = Path(os.fsdecode(first[len(b"worktree ") :]))
+    if not primary.is_absolute() or not primary.is_dir():
+        raise ValueError(f"primary checkout unavailable: {primary}")
+    return primary.resolve()
 
 
 def config_path(start: Path, state_dir: Path | None = None) -> Path:
