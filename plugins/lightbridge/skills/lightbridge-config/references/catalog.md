@@ -16,7 +16,9 @@ conventions. Adding a section? See [`extending.md`](extending.md).
   non-git dirs — so sessions launched from a subdirectory land on the same key.
 - **`root` key:** every config carries a top-level `root = "/abs/path"`. The key
   encoding is lossy and a moved repo silently orphans its config; `lightbridge doctor`
-  uses `root` to flag stale entries. Readers ignore it.
+  uses `root` to flag stale entries. Ordinary lookup uses only the key. The
+  OpenClaw draft commands also check a recorded `root` before archiving or
+  recovering moved state.
 - **Opt-in by section presence.** A feature activates iff its `[section]` exists.
   `enabled = false` disables it without deleting the block.
 - **Format:** TOML; one `[section]` per feature; keys optional unless noted.
@@ -78,6 +80,8 @@ conventions. Adding a section? See [`extending.md`](extending.md).
   and, optionally, auto-approve Claude Code's plan gate.
 - **Reader:** `agent-stuff` → `hooks/plan-capture` (`PostToolUse(ExitPlanMode)`) and
   `hooks/plan-gate` (`PreToolUse(ExitPlanMode)`), both over `scripts/plan-store`.
+  The OpenClaw `draft approve` command uses the primary checkout's setting for
+  archiving only, never for granting approval.
   Internals: `scripts/plan-store/README.md` in this repo.
 - **Opt-in:** presence of `[plans]`; `enabled = false` to disable.
 - **Keys:**
@@ -138,10 +142,16 @@ must outlive a session and work across every harness (Claude Code, Codex, Pi, �
 feature owns a subtree **or file** registered here.
 
 - **Layout:**
+  - `~/.lightbridge/projects/.plan-store-locks/` — private advisory lock files for
+    OpenClaw draft writes, outside project directories so `lb mv` never merges them.
   - `~/.lightbridge/projects/<project-key>/` — per-project config **and** state, keyed
     per the Conventions above:
     - `config.toml` — the project's config (the Sections in this catalog).
     - `handoffs/` — the `handoff` skill's journal + inbox.
+    - `plans/*.md` — opt-in approved history, managed by `scripts/plan-store`.
+      `plans/drafts/*.md` holds OpenClaw drafts independently of `[plans]`.
+      Only the draft commands use the primary checkout's key for linked worktrees;
+      see “OpenClaw drafts” in `scripts/plan-store/README.md`.
     - `asks/` — submitted decisions from `ask-form` and `ask-form-qmd`: one top-level
       Markdown record per form (context, answers, notes, comments, raw JSON). Always-on,
       no section; `--no-save` skips one. Quarto forms also keep a companion source,

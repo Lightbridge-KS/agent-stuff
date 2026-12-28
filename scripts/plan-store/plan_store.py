@@ -9,12 +9,15 @@ That store is a *drafting scratchpad*: flat across all repos, randomly named, no
 frontmatter, no project key, no outcome. You cannot ask it "what did I approve in
 this repo, and did it land?"
 
-This store answers exactly that. It keeps only the plans a human said **yes** to
+This store answers exactly that. Its archive keeps only approved plans
 (`hooks/plan-capture` fires on `PostToolUse(ExitPlanMode)`, which runs *iff* the tool
 executed — that is the approval signal), files them under the project they belong to,
 and gives each one a lifecycle:
 
     approved → executing → landed | abandoned | superseded
+
+OpenClaw drafts live separately under plans/drafts/, shared by linked worktrees.
+No config is needed to draft. Only explicit human approval can promote a revision.
 
 Artifact contract:
 
@@ -27,13 +30,14 @@ it to a user-level path. This store is the ephemeral layer given a filing system
 it links *up* to the tracker rather than replacing it.
 
 Usage:
+    plan_store.py draft --project DIR ACTION   # recoverable OpenClaw plans (JSON)
     plan_store.py list [--status S] [--json]   # plans for this project, newest last
     plan_store.py show [<id>]                  # a plan's full text (default: latest)
     plan_store.py status <id> <state>          # move a plan through its lifecycle
     plan_store.py capture                      # file a plan from a hook payload on stdin
     plan_store.py backfill [--dry-run]         # recover past plans from CC's transcripts
 
-`<id>` is a filename stem, any unique prefix of one, or `latest`.
+Archive IDs accept a stem, unique prefix or `latest`; drafts require the exact stem.
 
 Exit codes: 0 ok; 1 refused (no such plan, ambiguous id, bad state); 2 usage.
 """
@@ -41,15 +45,22 @@ Exit codes: 0 ok; 1 refused (no such plan, ambiguous id, bad state); 2 usage.
 from __future__ import annotations
 
 import argparse
+import errno
+import hashlib
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
+import time
+import uuid
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 PLANS = "plans"
 SECTION = "plans"
@@ -215,7 +226,7 @@ def write_plan(
     when: datetime,
     state_dir: Path | None = None,
 ) -> Path:
-    """Write one plan into the project's store. The single place a plan file is created.
+    """File one Claude Code approval in the project's store.
 
     Shared by live capture and backfill so the artifact contract cannot drift between
     the two — a plan recovered from a transcript is the same shape as one filed live.
@@ -461,7 +472,321 @@ def backfill(
     }
 
 
-# ── commands ────────────────────────────────────────────────────────────────
+# ── OpenClaw drafts ─────────────────────────────────────────────────────────
+
+
+@contextmanager
+def draft_lock(directory: Path):
+    """Serialize read/check/replace across sessions; process exit releases the lock."""
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # lb mv moves and merges entire project directories. Keep reusable locks
+    # outside them, including when a project returns to an earlier location.
+    project_dir = directory.parent.parent
+    locks = project_dir.parent / ".plan-store-locks"
+    lock_id = hashlib.sha256(os.fsencode(project_dir.name)).hexdigest()
+    lock_path = locks / f"{lock_id}.lock"
+    if locks.is_symlink() or lock_path.is_symlink():
+        raise ValueError(f"refusing linked draft lock: {lock_path}")
+    locks.mkdir(mode=0o700, exist_ok=True)
+    with lock_path.open("a+b") as lock:
+        if os.name == "nt":
+            import msvcrt
+
+            # Some Windows runtimes fail LK_LOCK immediately under contention.
+            # Wait explicitly, then re-read the draft before checking its token.
+            deadline = time.monotonic() + 10
+            lock.seek(0)
+            while True:
+                try:
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError as exc:
+                    if exc.errno not in (0, errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                        raise
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError("draft store busy; show the draft again") from exc
+                    time.sleep(0.05)
+        else:
+            import fcntl
+
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def publish(path: Path, text: str, *, replace: bool) -> None:
+    """Publish complete private files only; new records must never replace a peer."""
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+            temp = Path(stream.name)
+            stream.write(text.encode("utf-8"))
+            stream.flush()
+            os.fsync(stream.fileno())
+        if replace:
+            os.replace(temp, path)
+        else:
+            os.link(temp, path)
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
+
+def matches_root(config: dict, project: Path) -> bool:
+    """Match a recorded root using Lightbridge's expanded, resolved path spelling."""
+    value = config.get("root")
+    if not isinstance(value, str) or not value.strip():
+        return False
+    try:
+        root = Path(value).expanduser()
+        return root.is_absolute() and root.resolve() == project
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
+def archive_enabled(project: Path, state: Path | None) -> bool | None:
+    """An invalid policy must not turn an intended archive into a silent deletion."""
+    try:
+        config, path, error = load_config(project, state)
+    except UnicodeDecodeError:
+        return None
+    if error or (config is None and (path.exists() or path.is_symlink())):
+        return None
+    if config and "root" in config and not matches_root(config, project):
+        return None  # two different paths can encode to the same Lightbridge key
+    section = (config or {}).get(SECTION)
+    if section is None:
+        return False
+    if not isinstance(section, dict) or not isinstance(section.get("enabled", True), bool):
+        return None
+    return section.get("enabled", True)
+
+
+def draft_body() -> str:
+    # A pipe on Windows may otherwise decode the UTF-8 Markdown as a legacy code page.
+    reconfigure = getattr(sys.stdin, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(encoding="utf-8", errors="strict")
+    body = sys.stdin.read().strip()
+    if not body.startswith("# ") or not plan_title(body) or "\0" in body:
+        raise ValueError("supply Markdown beginning with '# Title' on stdin")
+    return body + "\n"
+
+
+def draft_text(meta: dict[str, str], body: str) -> str:
+    if any(value.splitlines() != [value] for value in meta.values()):
+        raise ValueError("draft metadata must be nonempty single lines")
+    return render(meta, body)
+
+
+def read_draft(path: Path, project: Path, enabled: bool | None, state: Path | None) -> dict:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"no regular draft {path.stem!r} in {project}; use draft list")
+    text = path.read_text(encoding="utf-8")
+    meta, body = parse_frontmatter(text)
+    owner = Path(meta.get("project", ""))
+    if (
+        meta.get("id") != path.stem
+        or not owner.is_absolute()
+        or meta.get("harness") != "openclaw"
+        or meta.get("status") not in ("draft", "paused")
+        or not meta.get("revision", "").isdecimal()
+        or not body.strip()
+    ):
+        raise ValueError(f"invalid or foreign draft: {path}")
+    if owner != project:
+        # lb mv re-keys the directory and rewrites config.root, not private artifacts.
+        # A different path with the same lossy key is NOT evidence of a move,
+        # even if that neighbour no longer exists.
+        config, _, _ = load_config(project, state)
+        if (
+            not config
+            or not matches_root(config, project)
+            or project_key(owner) == project_key(project)
+            or owner.exists()
+        ):
+            raise ValueError(f"foreign or ambiguous draft: {path}")
+        meta["project"] = str(project)  # keep checkout, branch and base as provenance
+    # Moving the project, editing the text or changing policy requires a new decision.
+    token = hashlib.sha256(f"{project}\0{enabled}\0{text}".encode()).hexdigest()
+    return {"meta": meta, "body": body, "token": token}
+
+
+def draft_receipt(path: Path, data: dict, enabled: bool | None) -> dict:
+    meta = data["meta"]
+    return {
+        **meta,
+        "revision": int(meta["revision"]),
+        "path": str(path),
+        "archive_enabled": enabled,
+        "token": data["token"],
+        "body": data["body"],
+    }
+
+
+def new_draft(
+    directory: Path, project: Path, checkout: Path, session: str, body: str, now: datetime
+) -> Path:
+    def git(*args: str) -> str:
+        result = subprocess.run(
+            ["git", "-C", str(checkout), *args], check=False, capture_output=True, timeout=10
+        )
+        return os.fsdecode(result.stdout).strip() if not result.returncode else "none"
+
+    title = plan_title(body)
+    slug = slugify(title)[:80].rstrip("-")
+    ident = f"{now:%Y-%m-%d_%H%M}_{slug}-{uuid.uuid4().hex[:10]}"
+    path = directory / f"{ident}.md"
+    meta = {
+        "id": ident,
+        "title": title,
+        "harness": "openclaw",
+        "project": str(project),
+        "checkout": str(checkout),
+        "branch": git("symbolic-ref", "--quiet", "--short", "HEAD"),
+        "base": git("rev-parse", "--verify", "HEAD"),
+        "session": session,
+        "created": now.isoformat(),
+        "updated": now.isoformat(),
+        "status": "draft",
+        "revision": "1",
+    }
+    publish(path, draft_text(meta, body), replace=False)
+    return path
+
+
+def approve_draft(
+    path: Path, data: dict, checkout: Path, enabled: bool | None, now: datetime
+) -> dict:
+    """Record an explicit human decision. Never infer it from Claude's gate."""
+    if enabled is None:
+        raise ValueError(
+            "invalid project config; check root and [plans], then show the draft again"
+        )
+    meta = data["meta"]
+    archive = None
+    if enabled:
+        # Keep the draft ID in metadata, but order history by approval, not first edit.
+        slug = meta["id"].split("_", 2)[2]
+        archive = path.parent.parent / f"{now:%Y-%m-%d_%H%M}_{slug}.md"
+        approved = {
+            **meta,
+            "status": "approved",
+            "approval": "human",
+            "approved_at": now.isoformat(),
+            "source": str(path),
+            "git": git_state(checkout),
+            "approved_checkout": str(checkout),
+        }
+        publish(archive, draft_text(approved, data["body"]), replace=False)
+    try:
+        path.unlink()
+    except OSError as exc:
+        if archive is None:
+            raise
+        raise ValueError(f"saved {archive} but could not retire {path}: {exc}") from exc
+    return {"id": path.stem, "status": "approved", "archive": str(archive) if archive else None}
+
+
+def run_draft(args: argparse.Namespace) -> dict | list:
+    """Draft commands alone use the primary checkout for both drafts and archiving."""
+    start = args.project.expanduser().resolve()
+    if not start.is_dir():
+        raise ValueError(f"no project directory: {start}")
+    project = _lb.main_checkout(start)
+    checkout = repo_root(start)
+    directory = plans_dir(project, args.state_dir) / "drafts"
+    if any(p.is_symlink() for p in (directory, directory.parent, directory.parent.parent)):
+        raise ValueError(f"refusing linked project or plan directory: {directory}")
+    action = args.action
+    if action == "list":
+        rows = []
+        skipped = 0
+        for item in sorted(directory.glob("*.md")):
+            try:
+                meta = read_draft(item, project, None, args.state_dir)["meta"]
+                rows.append({**meta, "path": str(item), "revision": int(meta["revision"])})
+            except (ValueError, OSError):
+                skipped += 1
+        if skipped:
+            print(
+                f"plan-store: skipped {skipped} unreadable or foreign draft(s) in {directory}",
+                file=sys.stderr,
+            )
+        return rows
+    ident = getattr(args, "id", "")
+    if action != "new" and not re.fullmatch(r"\d{4}-\d\d-\d\d_\d{4}_[a-z0-9-]+", ident):
+        raise ValueError("use an exact draft ID from draft list, never a path or latest")
+    path = directory / f"{ident}.md"
+    if action == "show":
+        enabled = archive_enabled(project, args.state_dir)
+        return draft_receipt(path, read_draft(path, project, enabled, args.state_dir), enabled)
+
+    # Read stdin before taking a lock: a slow producer must not block another chat.
+    body = draft_body() if action in ("new", "revise") else ""
+    with draft_lock(directory):
+        now = datetime.now().astimezone()
+        enabled = archive_enabled(project, args.state_dir)
+        if action == "new":
+            path = new_draft(directory, project, checkout, args.session, body, now)
+        else:
+            data = read_draft(path, project, enabled, args.state_dir)
+            if args.expect != data["token"]:
+                raise ValueError(
+                    "stale draft or archive policy; show it again for a fresh decision"
+                )
+            meta = data["meta"]
+            if action == "discard":
+                path.unlink()
+                return {"id": path.stem, "status": "discarded"}
+            # A crash after publication can leave the source in place. Do not
+            # approve a second time (even in a later minute) or revise that ID.
+            slug = ident.split("_", 2)[2]
+            prior = next(directory.parent.glob(f"????-??-??_????_{slug}.md"), None)
+            if prior:
+                raise ValueError(f"already archived: {prior}; check it before discarding {path}")
+            required = "paused" if action == "resume" else "draft"
+            if meta["status"] != required:
+                raise ValueError(f"draft is {meta['status']}; cannot {action}")
+            if action == "approve":
+                return approve_draft(path, data, checkout, enabled, now)
+            if action == "revise":
+                meta.update(title=plan_title(body), revision=str(int(meta["revision"]) + 1))
+            else:
+                meta["status"] = "paused" if action == "pause" else "draft"
+            meta["updated"] = now.isoformat()
+            publish(path, draft_text(meta, body or data["body"]), replace=True)
+        return draft_receipt(path, read_draft(path, project, enabled, args.state_dir), enabled)
+
+
+def cmd_draft(args: argparse.Namespace) -> int:
+    try:
+        print(json.dumps(run_draft(args), ensure_ascii=False))
+    except (ValueError, OSError, subprocess.SubprocessError) as exc:
+        print(f"plan-store: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def add_draft_commands(sub) -> None:
+    parser = sub.add_parser("draft", help="OpenClaw drafts shared across worktrees (JSON)")
+    parser.add_argument("--project", type=Path, default=Path.cwd(), help="checkout or folder")
+    parser.set_defaults(func=cmd_draft)
+    actions = parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("list", help="list draft and paused plans")
+    new = actions.add_parser("new", help="save Markdown from stdin; no config needed")
+    new.add_argument("--session", default="unknown", help="originating session key")
+    for action, help_text in (
+        ("show", "read text and current change token"),
+        ("revise", "replace Markdown from stdin and increment the revision"),
+        ("pause", "leave plan mode but retain the draft"),
+        ("resume", "return a paused plan to draft"),
+        ("approve", "retire after human approval; archive only with [plans]"),
+        ("discard", "remove this draft without archiving"),
+    ):
+        command = actions.add_parser(action, help=help_text)
+        command.add_argument("id", help="exact draft ID, not a path or prefix")
+        if action != "show":
+            command.add_argument("--expect", required=True, help="token of the presented draft")
 
 
 def cmd_capture(args: argparse.Namespace) -> int:
@@ -569,7 +894,7 @@ def cmd_backfill(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="plan_store.py", description="Durable, project-keyed, approved plans."
+        prog="plan_store.py", description="Project drafts and approved plan history."
     )
     parser.add_argument(
         "--state-dir",
@@ -579,6 +904,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="cmd")
+    add_draft_commands(sub)
 
     p_list = sub.add_parser("list", help="plans for this project, newest last")
     p_list.add_argument("--status", choices=STATES, help="only plans in this state")

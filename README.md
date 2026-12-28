@@ -111,8 +111,9 @@ which this installer does not write.
 Darwin and Toro inherit Codex's shared profile, including
 [subagent-routing](plugins/coding/skills/subagent-routing/SKILL.md).
 Both also declare `harness = "openclaw"`, so they receive
-[subagent-dispatch](harnesses/openclaw/skills/subagent-dispatch/SKILL.md).
-Codex does not receive the OpenClaw skill. The shared `agents` target excludes
+[subagent-dispatch](harnesses/openclaw/skills/subagent-dispatch/SKILL.md) and
+[plan-mode](harnesses/openclaw/skills/plan-mode/SKILL.md).
+Codex does not receive either OpenClaw skill. The shared `agents` target excludes
 `coding/*` and has no harness.
 
 Darwin uses the default OpenClaw workspace (`~/.openclaw/workspace/skills`), a
@@ -131,6 +132,12 @@ Agent skill allowlists can still limit visibility. For Darwin, verify
 `openclaw skills check --agent main` and check discovery in a fresh session;
 `--check` confirms filesystem delivery only. See
 [the target architecture](docs/architecture.md#multi-agent-targets-the-registry).
+
+For a plan before implementation, ask OpenClaw to **plan first and wait for
+approval**. [Plan-store](scripts/plan-store/README.md#openclaw-drafts) saves private
+drafts across sessions and linked worktrees. The skill needs the source checkout
+and permission to run the helper and write draft state; it does not change session
+permissions. Claude Code and Codex keep their native planning workflows.
 
 ### Native subagents
 
@@ -187,8 +194,8 @@ Standalone CLIs an agent runs inside the project it's working in. Each is a self
   (hub-and-spoke sync of the agent repos to node devices).
 - **[`scripts/handoff`](scripts/handoff)** — handoff storage for a repo: a pulled journal
   and a pushed inbox, so one session (or a sibling repo) can leave the next one a note.
-- **[`scripts/plan-store`](scripts/plan-store)** — durable, project-keyed, status-bearing
-  plans; the filing system Claude Code's plan mode never had.
+- **[`scripts/plan-store`](scripts/plan-store)** — recoverable OpenClaw drafts and
+  opt-in history for approved Claude Code and OpenClaw plans.
 - **[`scripts/repo-links`](scripts/repo-links)** — resolve a repo's declared cross-repo
   links to verified local paths, so personal paths never get committed.
 - **[`scripts/skill-vendor`](scripts/skill-vendor)** — keep vendored agent skills in
