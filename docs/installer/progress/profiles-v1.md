@@ -77,7 +77,9 @@ non-coding agents, prune explicit.
 - [x] `skill-vendor` audits the directory when it exists.
 - [x] `change-review` dispatches on Pi Roam; see the
   [change-review tracker](../../change-review/progress/v1.md).
-- [ ] Fresh Pi Roam session loads the installed skills.
+- [x] Pi Roam loads the installed skills (2026-12-30): a session listed the
+  skills linked in `~/.config/pi/skills`, and listed a skill linked during the
+  session on its next request.
 - Hooks have no Pi Roam registration; that needs a separate plugin.
 
 ## Confirmed contracts

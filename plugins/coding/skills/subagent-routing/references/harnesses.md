@@ -40,8 +40,47 @@ Respect installed TOML role pins for `model` and `model_reasoning_effort`.
 If selectable, resolve Terra or Sol from the active installation's native model
 catalog. A requested override does not displace a pinned reviewer.
 
-## Pi Roam and other harnesses
+## Pi Roam
 
-Pi Roam's change reviewer inherits its parent's model and thinking level in a
-fresh context. For other workflows follow documented native controls. If the
-harness has no selectable route, report that limit instead of guessing flags.
+- `change-review` keeps its own rule: its reviewer inherits the parent's model
+  and thinking level in a fresh context. Do not route it.
+- Read the parent from `pi__sessions__session__config()`: `model` holds the
+  running conversation's `provider`, `model` and `thinking`. A provider is an
+  installation-specific id. Read `pi__providers__model_provider__models()` and
+  match that id to learn the provider's name and its models. Never take a
+  provider id from a skill, a record or another installation.
+- For a selectable route, use this mapping. Match a family by the model's
+  `name`; a provider's own name can differ (for example "OpenAI Codex"). The
+  parent's family does not need to be in the table.
+
+  | Provider | Standard | Advanced |
+  |---|---|---|
+  | OpenAI | Terra | Sol |
+  | Anthropic | Sonnet | Opus |
+
+- Take the newest version of that family in the live catalog, by the version in
+  `name`. If two ids carry that version, prefer the one without a date. Return
+  `unresolved` when the provider or family is absent, the newest version is
+  unclear, or the target is outside the permitted set. Never write a version
+  from memory.
+- The effort must be one of the model's `thinkingLevels`. Check before dispatch:
+  Pi Roam accepts an unsupported level without an error and afterwards reports
+  the level that was asked for. Flag the requirement; do not pick a nearby level.
+- A fresh subagent also receives the session's instruction files, including the
+  user-level one. Count them as inputs when deciding which providers may
+  receive the data.
+- Return the provider's name, the model id and the effort. The caller passes
+  `model: { provider, model, thinking }` with the provider's id to
+  `pi__subagents__tools__spawn`. An unknown model fails the spawn. Do not retry
+  a refused route under another name.
+- After the return, compare the subagent's row in
+  `pi__subagents__tools__list({ archived: true })` with the route. The row is
+  the configured model, which Pi Roam does not replace; record it as
+  configured, not as a statement by the model. A person can change a subagent's
+  model from its tab, so a different row is a mismatch. Record effort as
+  requested: the row cannot confirm the level in effect.
+
+## Other harnesses
+
+Follow documented native controls. If the harness has no selectable route,
+report that limit instead of guessing flags.
