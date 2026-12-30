@@ -42,8 +42,9 @@ catalog. A requested override does not displace a pinned reviewer.
 
 ## Pi Roam
 
-- `change-review` keeps its own rule: its reviewer inherits the parent's model
-  and thinking level in a fresh context. Do not route it.
+- `change-review` asks for the other provider through its Pi Roam reviewer
+  file. That file owns the fallback: when the route is `unresolved`, the
+  reviewer inherits the parent's model and thinking level.
 - Read the parent from `pi__sessions__session__config()`: `model` holds the
   running conversation's `provider`, `model` and `thinking`. A provider is an
   installation-specific id. Read `pi__providers__model_provider__models()` and

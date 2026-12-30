@@ -38,6 +38,8 @@ binding said only that the change reviewer inherits its parent's model, and
   returned `refuted` through `once` and the schema for a planted false claim;
   both rows showed the routed provider, model and thinking, and the tools
   `read` and `bash`.
+- [x] `change-review` on Pi Roam asks for the other provider (2026-12-30); see the
+  [change-review tracker](../../change-review/progress/v1.md).
 - [ ] Acceptance by an agent that did not write the skill, in a new Pi Roam
   session: it loads `subagent-dispatch` before it delegates a trace or a claim
   check, routes through `subagent-routing`, and starts no subagent for a request
@@ -52,8 +54,6 @@ binding said only that the change reviewer inherits its parent's model, and
   `research-bg`, which starts a background agent with no tool limit
   (decided 2026-12-30).
 - **Plan mode on Pi Roam.** Out of this tracker.
-- **Routing for `change-review` on Pi Roam.** Its reviewer still inherits the
-  parent's model. A second provider there is a separate decision.
 - **Pinned route table.** The binding takes the newest version of a family from
   the live catalog. An owner-set table replaces that rule only if it picks wrong.
 
