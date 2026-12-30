@@ -47,7 +47,10 @@ binding said only that the change reviewer inherits its parent's model, and
 
 - **Research role on Pi Roam.** Web access there is a code-mode namespace that
   also holds account administration tools, and a namespace is granted whole. The
-  role waits for a namespace that offers web reads only.
+  role waits for a namespace that offers web reads only. Until then the skill
+  keeps public research in the main conversation. It does not point to
+  `research-bg`, which starts a background agent with no tool limit
+  (decided 2026-12-30).
 - **Plan mode on Pi Roam.** Out of this tracker.
 - **Routing for `change-review` on Pi Roam.** Its reviewer still inherits the
   parent's model. A second provider there is a separate decision.
@@ -82,7 +85,9 @@ person changing a subagent's model from its tab during a run.
 
 ## Open questions
 
-- One provider can offer both model families (a gateway), and a session can hold
-  two logins of one provider. The binding does not say which provider wins.
-- The version tiebreak covers dated ids only, not a suffixed variant of the same
-  version.
+- A session that holds a gateway provider gets `unresolved` for every route,
+  including ordinary work on a direct provider. Decided 2026-12-30 as the safe
+  default; no session with a gateway has been tried.
+- With two providers that offer the same models, ordinary work resolves to the
+  parent's own provider. A route returns the provider's name; whether Pi Roam
+  gives two logins different names is unknown.

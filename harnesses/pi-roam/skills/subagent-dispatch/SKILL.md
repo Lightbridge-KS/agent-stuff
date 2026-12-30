@@ -14,7 +14,7 @@ Use only when delegation is permitted and requested, or worthwhile for
 independent parallel work. Keep quick lookups and dependent steps local. A
 question about choosing a role needs advice, not a subagent. `change-review`
 runs its own reviewers; Verify cannot replace them. There is no Research role
-here: keep public research in the main conversation or use `research-bg`.
+here: keep public research in the main conversation.
 
 ## Select and bound
 
