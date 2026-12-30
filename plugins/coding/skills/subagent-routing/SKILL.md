@@ -5,7 +5,7 @@ description: >-
   assignment, including independent checks. Use when choosing or explaining a
   route, not to launch a worker or override a prescribed role.
 metadata:
-  version: "2026-12-27"
+  version: "2026-12-30"
 ---
 
 # Subagent routing
