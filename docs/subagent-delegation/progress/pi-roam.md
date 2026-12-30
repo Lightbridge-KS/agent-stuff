@@ -26,18 +26,31 @@ binding said only that the change reviewer inherits its parent's model, and
   are under *Confirmed contracts*. The probe scripts were scratch and are not kept.
 - [x] Routing binding: a `## Pi Roam` section resolves the parent, the family,
   the newest version, the effort and the observation from Pi Roam's own tools.
-- [ ] Skill names are unique per registry instead of per repository, so that a
-  second harness can carry `subagent-dispatch`. `pi-roam` gets `harness = "pi-roam"`.
-- [ ] Pi Roam `subagent-dispatch`: Explore and Verify.
-- [ ] Acceptance in a new Pi Roam session: Explore cites files and lines; Verify
-  refutes a planted false claim through the other provider; the configured model
-  equals the route; a request for route advice starts no subagent.
+- [x] Skill names are unique per registry instead of per repository, so that a
+  second harness can carry `subagent-dispatch`
+  ([ADR 0002](../../installer/adr/0002-skill-names-per-registry.md)). `pi-roam`
+  gets `harness = "pi-roam"`.
+- [x] Pi Roam [subagent-dispatch](../../../harnesses/pi-roam/skills/subagent-dispatch/SKILL.md):
+  Explore and Verify, `read` and `bash` only, returns as messages by default.
+- [x] Mechanics (2026-12-30, in the session that wrote the skill, with the skill
+  installed): an Explore subagent on the parent's provider returned through a
+  message and cited files and lines; a Verify subagent on the other provider
+  returned `refuted` through `once` and the schema for a planted false claim;
+  both rows showed the routed provider, model and thinking, and the tools
+  `read` and `bash`.
+- [ ] Acceptance by an agent that did not write the skill, in a new Pi Roam
+  session: it loads `subagent-dispatch` before it delegates a trace or a claim
+  check, routes through `subagent-routing`, and starts no subagent for a request
+  for route advice alone.
 
 ## Deferred
 
 - **Research role on Pi Roam.** Web access there is a code-mode namespace that
   also holds account administration tools, and a namespace is granted whole. The
-  role waits for a namespace that offers web reads only.
+  role waits for a namespace that offers web reads only. Until then the skill
+  keeps public research in the main conversation. It does not point to
+  `research-bg`, which starts a background agent with no tool limit
+  (decided 2026-12-30).
 - **Plan mode on Pi Roam.** Out of this tracker.
 - **Routing for `change-review` on Pi Roam.** Its reviewer still inherits the
   parent's model. A second provider there is a separate decision.
@@ -46,8 +59,8 @@ binding said only that the change reviewer inherits its parent's model, and
 
 ## Confirmed contracts
 
-Observed on Pi Roam on 2026-12-30, in a session whose model providers offered
-Anthropic and OpenAI Codex. Recheck after a Pi Roam upgrade.
+Observed on Pi Roam 1.12.0 on 2026-12-30, in a session whose model providers
+offered Anthropic and OpenAI Codex. Recheck after a Pi Roam upgrade.
 
 - `spawn` with `model: { provider, model, thinking }` starts a subagent on another
   provider. Its row in `list({ archived: true })` shows the provider, model and
@@ -63,6 +76,18 @@ Anthropic and OpenAI Codex. Recheck after a Pi Roam upgrade.
   `write` and three other namespaces failed with "does not exist". The subagent's
   prompt still names every namespace. `bash` can write files.
 - `schema` with `once` resolves with `{ result }` and archives the subagent.
+- A script that times out while it waits on `once` cancels only the call. The
+  subagent finishes and is archived, no message arrives, and `answer({ name })`
+  then returns its result. The skill therefore leaves out `wait` by default.
 
 Not tested: a call into a withheld MCP namespace; a long task without `wait`; a
 person changing a subagent's model from its tab during a run.
+
+## Open questions
+
+- A session that holds a gateway provider gets `unresolved` for every route,
+  including ordinary work on a direct provider. Decided 2026-12-30 as the safe
+  default; no session with a gateway has been tried.
+- With two providers that offer the same models, ordinary work resolves to the
+  parent's own provider. A route returns the provider's name; whether Pi Roam
+  gives two logins different names is unknown.

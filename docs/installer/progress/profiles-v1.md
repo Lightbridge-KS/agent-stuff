@@ -80,6 +80,10 @@ non-coding agents, prune explicit.
 - [x] Pi Roam loads the installed skills (2026-12-30): a session listed the
   skills linked in `~/.config/pi/skills`, and listed a skill linked during the
   session on its next request.
+- [x] Declare `harness = "pi-roam"` (2026-12-30). Skill names became unique per
+  registry so that Pi Roam can carry its own `subagent-dispatch`; see
+  [ADR 0002](../adr/0002-skill-names-per-registry.md) and the
+  [Pi Roam delegation tracker](../../subagent-delegation/progress/pi-roam.md).
 - Hooks have no Pi Roam registration; that needs a separate plugin.
 
 ## Confirmed contracts

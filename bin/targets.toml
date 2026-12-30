@@ -31,6 +31,7 @@ skills = "~/.pi/agent/skills"
 # after this directory; of two skills with one name it keeps this directory's.
 [pi-roam]
 skills = "~/.config/pi/skills"
+harness = "pi-roam"
 
 [dsh]
 skills = "~/.dsh/skills"
