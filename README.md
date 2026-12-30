@@ -171,6 +171,10 @@ protocol; the `pr` skill runs it before each commit of durable work. Codex uses
 model and effort pins take precedence over spawn overrides. Pi Roam has no agent
 definitions; there the skill starts a fresh subagent from its own
 [reviewer file](plugins/coding/skills/change-review/references/pi-roam-reviewer.md).
+On Pi Roam and OpenClaw the skill asks for a reviewer on another model provider
+that may receive the material. When none can serve a reviewer, OpenClaw pauses,
+and Pi Roam runs that reviewer on the parent's model and reports which reviewers
+ran without a second provider. Each harness's reviewer file holds the exact rules.
 
 ### Claude Code plugin marketplace (Claude Code only)
 

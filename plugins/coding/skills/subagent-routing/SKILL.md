@@ -28,8 +28,9 @@ Do not spawn a worker, change configuration, or test a provider by sending it da
    Choose **Advanced** for either high rating, two moderate ratings, or material
    uncertainty. Otherwise choose **Standard**.
 3. **Select a provider.** Prefer the parent's provider for ordinary work. Prefer
-   the other provider for independent challenges. Formal OpenClaw `change-review`
-   requires the other provider for a known parent. A different provider is not
+   the other provider for independent challenges. Formal `change-review` asks
+   for the other provider on OpenClaw and Pi Roam; its harness adapter says what
+   happens when none can serve. A different provider is not
    a substitute for a fresh transcript. When parent identity is uncertain,
    follow the calling workflow's explicit fallback or return `unresolved`.
 4. **Choose effort independently.** Use `medium` for narrow checks; `high` for

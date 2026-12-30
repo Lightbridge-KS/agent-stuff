@@ -2,7 +2,7 @@
 name: change-review
 description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code, Codex, Pi Roam and OpenClaw."
 metadata:
-  version: "2026-12-27"
+  version: "2026-12-30"
 ---
 
 # Change review
@@ -105,15 +105,19 @@ Runtime-specific adapters provide the same contract when no native role exists.
 |---|---|---|---|
 | Claude Code | `change-reviewer`, as its definition pins it | the same agent, with `model: sonnet` and `effort: high` passed at dispatch | Agent tool `subagent_type`; never a fork |
 | Codex | role `change-reviewer-codex` | role `change-reviewer-codex-docs` | the selected role with `fork_turns = "none"` |
-| Pi Roam | a subagent that follows [the Pi Roam reviewer](references/pi-roam-reviewer.md) | the same reviewer | `spawn` with `context: "fresh"` |
+| Pi Roam | [Pi Roam reviewer](references/pi-roam-reviewer.md) via `subagent-routing` | same risk assessment, not an automatic downgrade | `spawn` with `context: "fresh"` |
 | OpenClaw | [OpenClaw reviewer](references/openclaw-reviewer.md) via `subagent-routing` | same risk assessment, not an automatic downgrade | `sessions_spawn` with `context: "isolated"` |
 
 - Claude Code registers the agent as `change-reviewer` (this repository's installer)
   or `coding:change-reviewer` (plugin marketplace). Use whichever is registered.
 - Codex role pins take precedence over spawn model and effort arguments. Select the
   role for the tier; do not try to override it.
-- Pi Roam registers no agent. Follow *Dispatch* in its reviewer file: the task is one
-  line that names the file, then the packet.
+- Pi Roam registers no agent. Follow *Dispatch* in its
+  [reviewer file](references/pi-roam-reviewer.md), including its provider, fallback,
+  [repository integrity](scripts/review_state.py) and row checks. Those checks apply to
+  every round. The adapter's tier escalation rule takes precedence over the initial
+  tier for higher-risk follow-up checks. The task is one line that names the file,
+  then the packet.
 
 - OpenClaw: follow *Dispatch* in the [OpenClaw reviewer](references/openclaw-reviewer.md),
   including its provider, execution and [repository integrity](scripts/review_state.py)
@@ -327,7 +331,8 @@ Unresolved: <what the human must decide, or the fact that is missing>, or `none`
   counterevidence in the line. A non-material finding names the test it failed.
 - Leave out the *Relaxation* and *Standards changed* lines when there is nothing to
   put in them.
-- For OpenClaw, retain each adapter route, execution observation and integrity
-  comparison in the session record. Surface gaps and discrepancies in the report.
+- For OpenClaw and Pi Roam, retain each adapter route, execution observation and
+  integrity comparison in the session record. Surface gaps and discrepancies in the
+  report, including a Pi Roam fallback to the parent's model.
 - Keep tests and review apart. Complete describes coverage, not the absence of
   defects.
