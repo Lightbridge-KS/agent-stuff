@@ -212,7 +212,7 @@ the directory exists. Adding an agent is one TOML block, no Python change.
 [claude]  skills = "~/.claude/skills"   agents = "~/.claude/agents"
 [codex]   skills = "~/.codex/skills"    agents = "~/.codex/agents"  agent_format = "codex"  agent_mode = "copy"
 [pi]      skills = "~/.pi/agent/skills"
-[pi-roam] skills = "~/.config/pi/skills"
+[pi-roam] skills = "~/.config/pi/skills"  harness = "pi-roam"
 [dsh]     skills = "~/.dsh/skills"
 [toro]    skills = "~/.openclaw/workspace-toro/skills"  harness = "openclaw"
 [darwin]  skills = "~/.openclaw/workspace/skills"  harness = "openclaw"  explicit_only = true
@@ -230,9 +230,14 @@ or a profile. Several targets can share one runtime. The installer's
   the target's own `harness` after resolving its profile. Neither a default
   profile nor `like` confers a harness. A root with no matching folder adds
   nothing. Harnesses need no plugin manifest or marketplace entry.
-- Both use the same YAML and Markdown checks. Bare skill names must be unique
-  across both trees (also on case-insensitive filesystems). Harness-only names
-  cannot shadow native agents. The installer rejects collisions before writes.
+- Both use the same YAML and Markdown checks. A bare skill name must be unique
+  in every registry that can receive it (also on case-insensitive filesystems):
+  among the shared skills, within one harness, and between a harness and the
+  shared skills. Two harnesses may each carry a skill of the same name, because
+  a target has at most one harness
+  ([ADR 0002](installer/adr/0002-skill-names-per-registry.md)). Such a name
+  needs its qualified key on the command line. Harness-only names cannot shadow
+  native agents. The installer rejects collisions before writes.
 - Explicit bare or qualified names can narrow the set but cannot bypass scope.
   A harness skill with no compatible selected target is an error; in a mixed
   run, only compatible targets receive it. `--domain` names a plugin, never
@@ -254,7 +259,8 @@ Pi Roam (`pi-roam`) and the Pi CLI (`pi`) are separate harnesses with separate
 directories. Pi Roam looks for user skills in `~/.config/pi/skills`, then in
 `~/.agents/skills`, and keeps the first skill of a given name. Its target therefore
 carries the full Codex selection and does not rely on the shared `agents` target,
-which excludes `coding/*`. It has no `agents` key: Pi Roam starts subagents from a
+which excludes `coding/*`. It declares `harness = "pi-roam"` and so receives the
+skills under `harnesses/pi-roam/`. It has no `agents` key: Pi Roam starts subagents from a
 task and reads no definition files. Hooks need a Pi Roam plugin; none exists here.
 For an island (`bin/island_path.py`), use the `agents` harness: in a project Pi Roam
 reads `.agents/skills` and `.pi/skills`, not `.config/pi/skills`. These loading rules
@@ -309,7 +315,9 @@ is this tree's iff it is a symlink whose real path is under `<root>/plugins/`
 or `<root>/harnesses/` (including skills from a previous harness; dangling
 links included — a renamed skill still resolves lexically), or, in copy mode, a real
 entry named in this tree's catalog whose YAML or TOML `name` matches (the one spot that
-rests on the no-collision convention rather than a path). Everything else — vendored
+rests on the no-collision convention rather than a path; a copied skill from a
+previous harness that shares its name with the new harness's skill is therefore not
+reported, and `--force` replaces it). Everything else — vendored
 links, other trees, adopted copies, harness dirs like `.system` — is foreign and
 ignored by pruning. Audit reports a foreign entry only if it occupies a wanted name.
 Even `--force` skips a foreign symlink on a wanted name. A named or domain install

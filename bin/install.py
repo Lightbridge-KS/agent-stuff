@@ -34,7 +34,8 @@ skills. Explicit names bypass the profile with a notice, never harness scope.
     uv run bin/install.py --root ../agent-stuff-private --codex   # a second content-only tree
 
 Use `<domain>/<name>`, `harnesses/<harness>/<name>`, or the bare `<name>`
-when it is unambiguous. Anonymous `--target` exports have no harness.
+when it is unambiguous. Two harnesses may each carry a skill of one name; such
+a name needs its qualified key. Anonymous `--target` exports have no harness.
 
 Install mode defaults to `auto`: symlink on macOS/Linux (live edits, zero drift),
 copy on Windows where symlinks need elevated/Developer-Mode privileges. Override
@@ -526,31 +527,46 @@ class SkillCatalog:
         return keys
 
     def name_errors(self, root: Path, agents: list[Path]) -> list[str]:
-        """Flat registries cannot represent two skills with the same bare name."""
+        """A flat registry cannot represent two skills with the same bare name.
+
+        A registry receives the shared skills plus those of at most one harness.
+        A name may therefore repeat across harnesses, but not inside one harness
+        and not between a harness and the shared tree.
+        """
         errors: list[str] = []
-        names: dict[str, Path] = {}
-        for key, folder in (self.shared | self.scoped).items():
-            if key in self.scoped:
-                harness = folder.parent.parent.name
-                if not SLUG.fullmatch(harness):
-                    errors.append(
-                        f"{folder.relative_to(root)}: invalid harness name '{harness}'"
-                    )
-                if not SLUG.fullmatch(folder.name):
-                    errors.append(
-                        f"{folder.relative_to(root)}: invalid skill name '{folder.name}'"
-                    )
+
+        def duplicate(name: str, first: Path, second: Path) -> str:
+            return (
+                f"duplicate skill name '{name}': {first.relative_to(root)} "
+                f"and {second.relative_to(root)}"
+            )
+
+        shared: dict[str, Path] = {}
+        for folder in self.shared.values():
             name = folder.name.casefold()
-            if name in names:
+            if name in shared:
+                errors.append(duplicate(name, shared[name], folder))
+            shared[name] = folder
+        scoped: dict[str, dict[str, Path]] = {}  # bare name -> harness -> folder
+        for folder in self.scoped.values():
+            harness = folder.parent.parent.name
+            if not SLUG.fullmatch(harness):
                 errors.append(
-                    f"duplicate skill name '{name}': {names[name].relative_to(root)} "
-                    f"and {folder.relative_to(root)}"
+                    f"{folder.relative_to(root)}: invalid harness name '{harness}'"
                 )
-            names[name] = folder
+            if not SLUG.fullmatch(folder.name):
+                errors.append(
+                    f"{folder.relative_to(root)}: invalid skill name '{folder.name}'"
+                )
+            name = folder.name.casefold()
+            peers = scoped.setdefault(name, {})
+            for other in (shared.get(name), peers.get(harness.casefold())):
+                if other is not None:
+                    errors.append(duplicate(name, other, folder))
+            peers[harness.casefold()] = folder
         # Do not introduce ambiguity with an existing native agent's bare selector.
         for agent in agents:
-            other = names.get(agent.stem.casefold())
-            if other is not None and other in self.scoped.values():
+            for other in scoped.get(agent.stem.casefold(), {}).values():
                 errors.append(
                     f"{agent.relative_to(root)}: '{agent.stem}' collides with "
                     f"harness skill {other.relative_to(root)}"

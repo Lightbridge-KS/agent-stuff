@@ -171,6 +171,16 @@ class ValidateCase(unittest.TestCase):
         self.assertIn("invalid harness name 'Bad_Name'", proc.stderr)
         self.assertIn("invalid skill name 'Bad_Skill'", proc.stderr)
 
+    def test_two_harnesses_may_share_a_skill_name(self) -> None:
+        root = make_tree(self.base)
+        for harness in ("openclaw", "pi-roam"):
+            path = root / "harnesses" / harness / "skills" / "dispatch"
+            path.mkdir(parents=True)
+            (path / "SKILL.md").write_text(SKILL_MD.format(name="dispatch"))
+        proc = run_validate("--root", str(root))
+        self.assert_no_traceback(proc)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_harness_only_matches_do_not_keep_shared_patterns_alive(self) -> None:
         root = make_tree(self.base)
         folder = root / "harnesses/openclaw/skills/dispatch"

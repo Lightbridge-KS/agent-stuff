@@ -80,7 +80,9 @@ No block means all shared skills. Explicit names can bypass that profile.
 in [bin/targets.toml](bin/targets.toml). Neither profile inheritance nor an
 explicit name grants a harness. `--domain` selects plugin content only;
 `--target DIR` never receives harness-only skills. These skills are not
-marketplace plugins or standalone upload packages.
+marketplace plugins or standalone upload packages. Two harnesses can each carry a
+skill of the same name, such as `subagent-dispatch`. Name such a skill on the
+command line by its key, for example `harnesses/pi-roam/subagent-dispatch`.
 
 Preview reconciliation with `--all --force --prune --dry-run`. Pruning removes
 unwanted links into this checkout's `plugins/` and `harnesses/`, including broken
@@ -102,7 +104,11 @@ DSH session before claiming runtime acceptance.
 Pi Roam is a separate target from the Pi CLI: `--pi-roam` writes to
 `~/.config/pi/skills` and inherits the Codex skill selection. Pi Roam also reads
 `~/.agents/skills`; when both hold a skill with the same name, it uses the
-`~/.config/pi/skills` one. The target supplies skills only. The hooks below have no
+`~/.config/pi/skills` one. The target supplies skills only. It declares
+`harness = "pi-roam"`, so it also receives
+[subagent-dispatch](harnesses/pi-roam/skills/subagent-dispatch/SKILL.md) for Pi Roam:
+read-only Explore and Verify subagents, routed by
+[subagent-routing](plugins/coding/skills/subagent-routing/SKILL.md). The hooks below have no
 Pi Roam registration. Its user instructions come from `~/.config/pi/AGENTS.md`,
 which this installer does not write.
 

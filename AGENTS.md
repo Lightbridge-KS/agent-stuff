@@ -64,10 +64,13 @@ proper domain, or gets deleted — it never becomes permanent by inertia. (Contr
 
 Keep portable decisions in a plugin (for example, `coding/subagent-routing`).
 Put instructions that require one runtime's tools under
-`harnesses/<harness>/skills/<name>/SKILL.md` (for example, OpenClaw's
-`subagent-dispatch`). Use kebab-case names and the same skill contract below.
-Skill folder names must be unique across both trees; harness-only skills must
-not shadow native agent names. No plugin manifest, marketplace entry or package.
+`harnesses/<harness>/skills/<name>/SKILL.md` (for example, `subagent-dispatch`
+for OpenClaw and for Pi Roam). Use kebab-case names and the same skill contract
+below. A skill name must be unique within one harness and must not repeat a
+shared skill's name. Two harnesses may carry a skill of the same name: give the
+same job the same name, so that other text can refer to it without naming a
+harness. Harness-only skills must not shadow native agent names. No plugin
+manifest, marketplace entry or package.
 
 Set `harness = "<harness>"` on each matching target in `bin/targets.toml`.
 Profile globs and `like` govern shared skills only. Never use a profile, workspace

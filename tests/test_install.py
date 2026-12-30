@@ -823,14 +823,39 @@ class HarnessTest(unittest.TestCase):
                 self.assertIn("harness", result.stderr)
                 self.assertFalse(self.codex.exists())
 
-    def test_duplicate_skill_names_fail_before_selection_or_prune(self):
+    def test_a_harness_skill_cannot_take_a_shared_name(self):
+        # Every registry of that harness would receive both skills.
         self.add_scoped(self.repo, "openclaw", "routing")
-        self.add_scoped(self.repo, "another-cli", "dispatch")
         result = run_install(self.repo, "--all", "--prune", "coding/routing")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("duplicate skill name 'routing'", result.stderr)
-        self.assertIn("duplicate skill name 'dispatch'", result.stderr)
         self.assertFalse(self.codex.exists())
+
+    def test_two_harnesses_may_carry_one_skill_name(self):
+        # A registry has at most one harness, so the two never meet.
+        twin = self.add_scoped(self.repo, "another-cli", "dispatch")
+        result = run_install(self.repo, "--all", "--mode", "symlink")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.toro / "dispatch").resolve(), self.dispatch.resolve())
+        self.assertEqual((self.other / "dispatch").resolve(), twin.resolve())
+        self.assertFalse((self.codex / "dispatch").exists())
+        self.assertEqual(run_install(self.repo, "--check").returncode, 0)
+
+        # The bare name no longer identifies one skill; the error names both keys.
+        result = run_install(self.repo, "--other", "dispatch")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ambiguous name 'dispatch'", result.stderr)
+        for key in ("harnesses/openclaw/dispatch", "harnesses/another-cli/dispatch"):
+            self.assertIn(key, result.stderr)
+        # A qualified key still cannot cross into the other harness.
+        result = run_install(self.repo, "--other", "harnesses/openclaw/dispatch")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("openclaw", result.stderr)
+        result = run_install(
+            self.repo, "--other", "--force", "harnesses/another-cli/dispatch"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.other / "dispatch").resolve(), twin.resolve())
 
 
 class NativeAgentTests(unittest.TestCase):
