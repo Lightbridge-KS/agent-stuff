@@ -58,11 +58,17 @@ catalog. A requested override does not displace a pinned reviewer.
   | OpenAI | Terra | Sol |
   | Anthropic | Sonnet | Opus |
 
-- Take the newest version of that family in the live catalog, by the version in
-  `name`. If two ids carry that version, prefer the one without a date. Return
-  `unresolved` when the provider or family is absent, the newest version is
-  unclear, or the target is outside the permitted set. Never write a version
-  from memory.
+- A route names one provider. Return `unresolved` when a provider in the
+  session offers models of both table rows (OpenAI and Anthropic), as a gateway
+  does. Return it also when more than one provider offers the wanted row's
+  models (for example two logins), unless the route is ordinary work on the
+  parent's own provider. Do not choose between providers.
+- Take the newest version of the wanted family in the live catalog, by the
+  version in `name`. If several ids carry that version, take the id with no suffix: no
+  date and no variant such as `-healthcare`. If none is plain, return
+  `unresolved`. Also return `unresolved` when the provider or family is absent,
+  the newest version is unclear, or the target is outside the permitted set.
+  Never write a version from memory.
 - The effort must be one of the model's `thinkingLevels`. Check before dispatch:
   Pi Roam accepts an unsupported level without an error and afterwards reports
   the level that was asked for. Flag the requirement; do not pick a nearby level.
