@@ -28,7 +28,8 @@ Do not spawn a worker, change configuration, or test a provider by sending it da
    Choose **Advanced** for either high rating, two moderate ratings, or material
    uncertainty. Otherwise choose **Standard**.
 3. **Select a provider.** Prefer the parent's provider for ordinary work. Prefer
-   the other provider for independent challenges. Formal `change-review` asks
+   the other provider for independent challenges where available. Codex
+   Verify allows the parent's provider by default. Formal `change-review` asks
    for the other provider on OpenClaw and Pi Roam; its harness adapter says what
    happens when none can serve. A different provider is not
    a substitute for a fresh transcript. When parent identity is uncertain,

@@ -19,6 +19,7 @@ agents = "~/.claude/agents"
 
 [codex]
 skills = "~/.codex/skills"
+harness = "codex"
 agents = "~/.codex/agents"
 agent_format = "codex"
 # Codex opens role files without following symlinks. Skills retain normal auto mode.

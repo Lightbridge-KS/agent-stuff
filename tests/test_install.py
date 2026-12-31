@@ -5,9 +5,8 @@
 # ///
 """Behavioral tests for bin/install.py guards and multi-agent targets.
 
-Each test spins up a throwaway repo layout (bin/ + plugins/<domain>/skills/<name>/)
-in a temp dir and drives install.py as a subprocess. A per-test targets.toml points
-the agent flags at temp directories so nothing touches the real home dir.
+Only the read-only profile matrix test uses the real catalog. Installation tests
+drive install.py in a throwaway repo with targets pointing at temp directories.
 
     uv run tests/test_install.py
 """
@@ -71,7 +70,7 @@ def section(text: str, start_marker: str, end_marker: str) -> str:
 
 
 def run_install(repo: Path, *args: str) -> subprocess.CompletedProcess:
-    """Run the installer copied into a throwaway repo so REPO_ROOT resolves to that repo."""
+    """Run the installer with its catalog rooted at the supplied repository."""
     return subprocess.run(
         [sys.executable, str(repo / "bin" / "install.py"), *args],
         capture_output=True,
@@ -608,6 +607,29 @@ class ProfileTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertTrue((alpha / "hidden").exists())
             self.assertFalse((beta / "hidden").exists())
+
+
+class CatalogTest(unittest.TestCase):
+    def test_codex_dispatch_stays_with_codex(self):
+        result = run_install(REPO_ROOT, "--list")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = result.stdout.split("Profile matrix")[1].splitlines()
+        targets = rows[1].split()[1:]
+        selected = {}
+        for line in rows[2:]:
+            if "/subagent-" in line:
+                key, *marks = line.split()
+                selected[key] = {
+                    name
+                    for name, mark in zip(targets, marks, strict=True)
+                    if mark == "x"
+                }
+        self.assertIn("codex", selected["coding/subagent-routing"])
+        self.assertEqual(selected.get("harnesses/codex/subagent-dispatch"), {"codex"})
+        self.assertIn("pi-roam", selected["harnesses/pi-roam/subagent-dispatch"])
+        self.assertIn("toro", selected["harnesses/openclaw/subagent-dispatch"])
+        self.assertNotIn("codex", selected["harnesses/pi-roam/subagent-dispatch"])
+        self.assertNotIn("codex", selected["harnesses/openclaw/subagent-dispatch"])
 
 
 class HarnessTest(unittest.TestCase):

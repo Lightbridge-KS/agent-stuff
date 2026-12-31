@@ -95,14 +95,33 @@ installed skill but skips links outside this checkout's two source trees.
 **Agents are configured in [`bin/targets.toml`](bin/targets.toml)** — one block per agent.
 Add a new agent there and its `--<name>` flag appears automatically; no code change.
 
-DSH inherits the Codex skill selection. Its target supplies skills only; native
+Codex receives [subagent-routing](plugins/coding/skills/subagent-routing/SKILL.md)
+and its own [subagent-dispatch](harnesses/codex/skills/subagent-dispatch/SKILL.md).
+Explore traces one repository question. Verify challenges one claim and allows
+the same provider by default. Both request fresh context and inherit the parent's
+permissions. Use [change-review](plugins/coding/skills/change-review/SKILL.md)
+for formal reviews.
+
+For a first install of just the pair, run this command from the repository root.
+
+```sh
+uv run bin/install.py --codex coding/subagent-routing harnesses/codex/subagent-dispatch
+```
+
+When upgrading copies from this repository, add `--mode copy --force` to
+that command to replace both skill directories. A plain install skips existing
+copies and `--check` cannot detect outdated skill contents. Symlinks to this
+checkout pick up changes directly. Check [runtime support](docs/subagent-delegation/progress/codex.md)
+in a new session.
+
+DSH inherits the Codex shared profile. Its target supplies skills only; native
 subagents and hook registration require separate harness support. The instruction
 repository renders its prompt independently as `dist/dsh.md`. Installation and
 `--check` verify filesystem delivery; confirm prompt and skill loading in a fresh
 DSH session before claiming runtime acceptance.
 
 Pi Roam is a separate target from the Pi CLI: `--pi-roam` writes to
-`~/.config/pi/skills` and inherits the Codex skill selection. Pi Roam also reads
+`~/.config/pi/skills` and inherits the Codex shared profile. Pi Roam also reads
 `~/.agents/skills`; when both hold a skill with the same name, it uses the
 `~/.config/pi/skills` one. The target supplies skills only. It declares
 `harness = "pi-roam"`, so it also receives
