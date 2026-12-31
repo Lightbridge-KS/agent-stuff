@@ -1,7 +1,7 @@
 ---
 summary: Pi Roam delegation tracker — the routing binding, the per-harness skill-name rule and the Pi Roam subagent-dispatch skill, with the spike findings that bind them.
 read_when:
-  - changing the Pi Roam section of the subagent-routing harness bindings
+  - changing the Pi Roam binding for subagent-routing
   - changing or reviewing the Pi Roam subagent-dispatch skill
   - checking what was observed on Pi Roam about subagent models, thinking levels and tool allowlists
 ---
@@ -9,7 +9,7 @@ read_when:
 # Pi Roam delegation — progress
 
 Routing policy: [subagent-routing](../../../plugins/coding/skills/subagent-routing/SKILL.md)
-and its [harness bindings](../../../plugins/coding/skills/subagent-routing/references/harnesses.md).
+and its [Pi Roam binding](../../../plugins/coding/skills/subagent-routing/references/pi-roam.md).
 Delivery of the `pi-roam` target: [install profiles](../../installer/progress/profiles-v1.md).
 Classification of both skills: Contract × Authored. Plan approved 2026-12-30.
 
@@ -24,7 +24,7 @@ binding said only that the change reviewer inherits its parent's model, and
   listed the skill on its next request, with no restart.
 - [x] Spike (2026-12-30): seven one-shot subagents in one Pi Roam session. Results
   are under *Confirmed contracts*. The probe scripts were scratch and are not kept.
-- [x] Routing binding: a `## Pi Roam` section resolves the parent, the family,
+- [x] The Pi Roam binding resolves the parent, the family,
   the newest version, the effort and the observation from Pi Roam's own tools.
 - [x] Skill names are unique per registry instead of per repository, so that a
   second harness can carry `subagent-dispatch`

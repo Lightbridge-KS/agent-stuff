@@ -8,7 +8,7 @@ the child reads **Reviewer**. The parent owns decisions, tests, fixes and delive
 Use this path for initial reviews, coverage retries, focused checks and every
 re-review. A general Verify task is not a formal reviewer.
 
-1. Read `subagent-routing` and its harness bindings. Identify the actual parent
+1. Read `subagent-routing` and its OpenClaw binding. Identify the actual parent
    with `session_status` and resolve a route for each assignment. For a known
    OpenAI parent require Anthropic; for Anthropic require OpenAI. With an
    unknown parent use Advanced OpenAI (`gpt-sol`) only if authorized; record
