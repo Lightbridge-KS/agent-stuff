@@ -1,5 +1,5 @@
 ---
-summary: Codex dispatch v1 covers Explore and same-provider Verify, how to repeat the live checks, and what the tested clients exposed.
+summary: Codex dispatch covers Explore and same-provider Verify, how to repeat the live checks, and what the tested clients exposed.
 read_when:
   - changing the Codex subagent-dispatch skill or the Codex binding in subagent-routing
   - checking why a Codex client reports an unresolved route or which model actually ran
