@@ -31,7 +31,7 @@ see "Module layout" below. `$LIGHTBRIDGE_STATE_DIR` overrides the default
 
 Every config carries a top-level `root = "/abs/path"` key. The key encoding is lossy and a
 moved repo silently orphans its config, so `doctor` needs the original path to detect
-staleness. Ordinary lookup uses the key. [OpenClaw drafts](../plan-store/README.md#openclaw-drafts)
+staleness. Ordinary lookup uses the key. [Harness drafts](../plan-store/README.md#harness-drafts)
 also check a recorded `root` before archiving or recovering moved state.
 
 ## PATH shim (optional, recommended)

@@ -53,7 +53,7 @@ binding said only that the change reviewer inherits its parent's model, and
   keeps public research in the main conversation. It does not point to
   `research-bg`, which starts a background agent with no tool limit
   (decided 2026-12-30).
-- **Plan mode on Pi Roam.** Out of this tracker.
+- **Plan mode on Pi Roam.** Tracked in [plan-store](../../plan-store/progress/pi-roam.md).
 - **Pinned route table.** The binding takes the newest version of a family from
   the live catalog. An owner-set table replaces that rule only if it picks wrong.
 

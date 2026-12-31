@@ -108,7 +108,9 @@ Pi Roam is a separate target from the Pi CLI: `--pi-roam` writes to
 `harness = "pi-roam"`, so it also receives
 [subagent-dispatch](harnesses/pi-roam/skills/subagent-dispatch/SKILL.md) for Pi Roam:
 read-only Explore and Verify subagents, routed by
-[subagent-routing](plugins/coding/skills/subagent-routing/SKILL.md). The hooks below have no
+[subagent-routing](plugins/coding/skills/subagent-routing/SKILL.md). It also receives
+[plan-mode](harnesses/pi-roam/skills/plan-mode/SKILL.md) for Pi Roam, which shows
+the plan as a document and asks for the decision on a question card. The hooks below have no
 Pi Roam registration. Its user instructions come from `~/.config/pi/AGENTS.md`,
 which this installer does not write.
 
@@ -139,8 +141,8 @@ Agent skill allowlists can still limit visibility. For Darwin, verify
 `--check` confirms filesystem delivery only. See
 [the target architecture](docs/architecture.md#multi-agent-targets-the-registry).
 
-For a plan before implementation, ask OpenClaw to **plan first and wait for
-approval**. [Plan-store](scripts/plan-store/README.md#openclaw-drafts) saves private
+For a plan before implementation, ask OpenClaw or Pi Roam to **plan first and
+wait for approval**. [Plan-store](scripts/plan-store/README.md#harness-drafts) saves private
 drafts across sessions and linked worktrees. The skill needs the source checkout
 and permission to run the helper and write draft state; it does not change session
 permissions. Claude Code and Codex keep their native planning workflows.
@@ -204,8 +206,8 @@ Standalone CLIs an agent runs inside the project it's working in. Each is a self
   (hub-and-spoke sync of the agent repos to node devices).
 - **[`scripts/handoff`](scripts/handoff)** — handoff storage for a repo: a pulled journal
   and a pushed inbox, so one session (or a sibling repo) can leave the next one a note.
-- **[`scripts/plan-store`](scripts/plan-store)** — recoverable OpenClaw drafts and
-  opt-in history for approved Claude Code and OpenClaw plans.
+- **[`scripts/plan-store`](scripts/plan-store)** — recoverable OpenClaw and Pi Roam drafts,
+  and opt-in history for approved plans. Each plan records the harness that wrote it.
 - **[`scripts/repo-links`](scripts/repo-links)** — resolve a repo's declared cross-repo
   links to verified local paths, so personal paths never get committed.
 - **[`scripts/skill-vendor`](scripts/skill-vendor)** — keep vendored agent skills in

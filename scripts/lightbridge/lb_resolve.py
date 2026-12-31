@@ -32,7 +32,7 @@ than reimplementing it):
 
 Every config carries a top-level `root = "/abs/path"` key: the key encoding is lossy and a
 moved repo silently orphans its config, so `doctor` needs the original path to detect
-staleness. Normal lookup uses only the key. OpenClaw drafts also check a recorded
+staleness. Normal lookup uses only the key. Plan-store drafts also check a recorded
 root before archiving or recovering moved state.
 """
 

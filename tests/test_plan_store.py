@@ -549,8 +549,10 @@ class DraftCase(unittest.TestCase):
             return result.stderr
         return json.loads(result.stdout)
 
-    def new(self, **kwargs):
-        return self.cli("new", "--session", "session-1", body=PLAN_BODY, **kwargs)
+    def new(self, harness="openclaw", **kwargs):
+        return self.cli(
+            "new", "--harness", harness, "--session", "session-1", body=PLAN_BODY, **kwargs
+        )
 
     def act(self, action, draft, **kwargs):
         return self.cli(action, draft["id"], "--expect", draft["token"], **kwargs)
@@ -609,7 +611,7 @@ class DraftCase(unittest.TestCase):
 
         body = "# รายการ 💡\n\nตรวจสอบ\n"
         with patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252"}):
-            saved = self.cli("new", body=body)
+            saved = self.cli("new", "--harness", "openclaw", body=body)
         self.assertEqual(saved["body"], body)
         self.configure("[plans]\n")
         (self.plans.parent / "config.toml").write_bytes(b"[plans]\n#\xff")
@@ -707,8 +709,41 @@ class DraftCase(unittest.TestCase):
         self.act("discard", current)
         self.assertEqual(ps.plan_files(self.project, self.state), [later])
 
+    def test_a_draft_must_name_a_known_harness(self):
+        # No default: a draft that does not say who wrote it would be mislabelled.
+        for args in (("new",), ("new", "--harness", "claude-code")):
+            with self.subTest(args=args):
+                self.assertIn("--harness", self.cli(*args, body=PLAN_BODY, code=2))
+        self.assertEqual(self.cli("list"), [])
+
+    def test_the_writing_harness_stays_with_the_plan(self):
+        self.configure("[plans]\nenabled = true\n")
+        ours = self.new(harness="pi-roam")
+        theirs = self.new()
+        self.assertEqual(ours["harness"], "pi-roam")
+        self.assertEqual(
+            {row["id"]: row["harness"] for row in self.cli("list")},
+            {ours["id"]: "pi-roam", theirs["id"]: "openclaw"},
+        )
+        revised = self.act("revise", ours, body="# Revised\n\nCheck again.\n")
+        self.assertEqual(revised["harness"], "pi-roam")
+        archive = Path(self.act("approve", revised)["archive"])
+        meta, _ = ps.parse_frontmatter(archive.read_text(encoding="utf-8"))
+        self.assertEqual((meta["harness"], meta["approval"]), ("pi-roam", "human"))
+        env = {**os.environ, ps.STATE_DIR_ENV: str(self.state)}
+        for flags, shown in ((("--json",), '"harness": "pi-roam"'), ((), "  pi-roam  ")):
+            listed = subprocess.run(
+                script_argv(STORE, "list", *flags),
+                cwd=self.project, capture_output=True, text=True, encoding="utf-8", env=env, timeout=60,
+            )
+            self.assertEqual(listed.returncode, 0, listed.stderr)
+            self.assertIn(shown, listed.stdout)
+
     def test_origin_and_harness_metadata_cannot_be_injected(self):
-        self.cli("new", "--session", "one\n---\nstatus: approved", body=PLAN_BODY, code=1)
+        self.cli(
+            "new", "--harness", "openclaw", "--session", "one\n---\nstatus: approved",
+            body=PLAN_BODY, code=1,
+        )
         self.assertEqual(self.cli("list"), [])
         draft = self.new()
         path = Path(draft["path"])

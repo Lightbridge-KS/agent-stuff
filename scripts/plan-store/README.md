@@ -1,6 +1,7 @@
 # plan-store
 
-Private OpenClaw drafts and a project-keyed archive of approved plans.
+Private plan drafts for harnesses without a native plan mode, and a project-keyed
+archive of approved plans. Every plan records the harness that wrote it.
 
 ## Why
 
@@ -10,19 +11,28 @@ store is a **drafting scratchpad**: flat across every repo, randomly named
 answer *"what did I approve in this repo, and did it land?"* — so in practice the plans are
 invisible, and users experience them as ephemeral even though they are on disk.
 
-The archive keeps only approved plans. OpenClaw also needs a place to recover
-unfinished work without letting it appear in approved history.
+The archive keeps only approved plans. OpenClaw and Pi Roam have no native plan
+mode, so they also need a place to recover unfinished work without letting it
+appear in approved history.
 
 **This is not `docs/progress/`.** A tracker is shared, committed, zoomed-out checkbox state
 that collaborators audit — it belongs in the repo. A plan is private, zoomed-in, one-off
 execution detail, which is why Claude Code itself writes it to a *user-level* path. This is
 the ephemeral layer given a filing system; it links *up* to the tracker, never replaces it.
 
-## OpenClaw drafts
+## Harness drafts
 
-[Plan mode](../../harnesses/openclaw/skills/plan-mode/SKILL.md) saves one private
+The plan-mode skill of [OpenClaw](../../harnesses/openclaw/skills/plan-mode/SKILL.md)
+and of [Pi Roam](../../harnesses/pi-roam/skills/plan-mode/SKILL.md) saves one private
 Markdown file per plan, even without a config. The draft is the recovery copy,
 not a record of consent.
+
+`draft new` requires `--harness openclaw` or `--harness pi-roam`. The value is
+written to the draft's `harness` field, stays through every revision, and is
+copied to the archive on approval. The list is closed and has no default, so a
+draft cannot be filed under the wrong harness by omission. A draft keeps the
+harness that created it when another harness resumes it. Both `list` commands
+show the field.
 
 ```text
 ~/.lightbridge/projects/<key>/plans/
@@ -59,7 +69,7 @@ elsewhere. This POSIX shell example needs an existing directory for the project:
 ```sh
 project=/absolute/path/to/project
 draft() { uv run --script scripts/plan-store/plan_store.py draft --project "$project" "$@"; }
-draft new <<'PLAN'
+draft new --harness openclaw <<'PLAN'
 # Preview an import
 
 Validate inputs without opening a write transaction.
@@ -91,7 +101,7 @@ draft discard "$id" --expect "$token"
   check the target checkout and present it again for a fresh human decision.
   Do not automatically retry a stale action.
 - **Approval ends the draft.** If `archive_enabled` is true, the primary
-  checkout's archive receives the presented text with `harness: openclaw` and
+  checkout's archive receives the presented text with the draft's `harness` and
   `approval: human` before the draft is removed. `auto_approve` applies only
   to Claude Code. If false, approval removes the draft **without an archive**.
   If null, fix the config before approval. Explicit discard removes the draft
@@ -127,8 +137,8 @@ session: ade31e11-50f5-47eb-98ce-bb7d1ae1cbc4
 ```
 
 Timestamp-prefixed, so lexicographic order is chronological and `latest` is the last file.
-Claude Code uses the plan's H1, falling back to the harness codename. OpenClaw
-keeps the original draft slug and suffix even after a title change. Its archive
+Claude Code uses the plan's H1, falling back to the harness codename. A harness
+draft keeps its original slug and suffix even after a title change. Its archive
 filename uses approval time, not draft creation time. Use the archive filename
 stem for history commands; the frontmatter `id` identifies the original draft.
 
@@ -195,7 +205,7 @@ is fixable, and re-running backfill after restoring it will pick the plan up.
 ## Opt-in
 
 A project archives approved plans only when its Lightbridge config has an enabled
-`[plans]` section. OpenClaw drafts are independent of that setting:
+`[plans]` section. Harness drafts are independent of that setting:
 
 ```bash
 lb add plans
@@ -238,4 +248,4 @@ while `tool_input.plan` still holds the pre-edit draft. The draft is only a fall
 
 - `hooks/plan-capture` — `PostToolUse(ExitPlanMode)`; files the approved plan.
 - `hooks/plan-gate` — `PreToolUse(ExitPlanMode)`; opt-in auto-approve.
-- OpenClaw `plan-mode` — explicit draft operations, not a hook payload.
+- OpenClaw and Pi Roam `plan-mode` — explicit draft operations, not a hook payload.

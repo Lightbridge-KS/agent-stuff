@@ -16,8 +16,10 @@ and gives each one a lifecycle:
 
     approved → executing → landed | abandoned | superseded
 
-OpenClaw drafts live separately under plans/drafts/, shared by linked worktrees.
-No config is needed to draft. Only explicit human approval can promote a revision.
+Drafts from harnesses without a native plan mode (OpenClaw, Pi Roam) live
+separately under plans/drafts/, shared by linked worktrees. Each draft records the
+harness that created it. No config is needed to draft. Only explicit human approval
+can promote a revision.
 
 Artifact contract:
 
@@ -30,7 +32,7 @@ it to a user-level path. This store is the ephemeral layer given a filing system
 it links *up* to the tracker rather than replacing it.
 
 Usage:
-    plan_store.py draft --project DIR ACTION   # recoverable OpenClaw plans (JSON)
+    plan_store.py draft --project DIR ACTION   # recoverable harness drafts (JSON)
     plan_store.py list [--status S] [--json]   # plans for this project, newest last
     plan_store.py show [<id>]                  # a plan's full text (default: latest)
     plan_store.py status <id> <state>          # move a plan through its lifecycle
@@ -472,7 +474,11 @@ def backfill(
     }
 
 
-# ── OpenClaw drafts ─────────────────────────────────────────────────────────
+# ── Harness drafts ──────────────────────────────────────────────────────────
+
+# The harnesses whose plan-mode skill drives `draft`. A closed list: a draft's
+# `harness` says who wrote it, so a typo or a default must not mislabel one.
+DRAFT_HARNESSES = ("openclaw", "pi-roam")
 
 
 @contextmanager
@@ -587,7 +593,7 @@ def read_draft(path: Path, project: Path, enabled: bool | None, state: Path | No
     if (
         meta.get("id") != path.stem
         or not owner.is_absolute()
-        or meta.get("harness") != "openclaw"
+        or meta.get("harness") not in DRAFT_HARNESSES
         or meta.get("status") not in ("draft", "paused")
         or not meta.get("revision", "").isdecimal()
         or not body.strip()
@@ -624,7 +630,13 @@ def draft_receipt(path: Path, data: dict, enabled: bool | None) -> dict:
 
 
 def new_draft(
-    directory: Path, project: Path, checkout: Path, session: str, body: str, now: datetime
+    directory: Path,
+    project: Path,
+    checkout: Path,
+    harness: str,
+    session: str,
+    body: str,
+    now: datetime,
 ) -> Path:
     def git(*args: str) -> str:
         result = subprocess.run(
@@ -639,7 +651,7 @@ def new_draft(
     meta = {
         "id": ident,
         "title": title,
-        "harness": "openclaw",
+        "harness": harness,
         "project": str(project),
         "checkout": str(checkout),
         "branch": git("symbolic-ref", "--quiet", "--short", "HEAD"),
@@ -727,7 +739,9 @@ def run_draft(args: argparse.Namespace) -> dict | list:
         now = datetime.now().astimezone()
         enabled = archive_enabled(project, args.state_dir)
         if action == "new":
-            path = new_draft(directory, project, checkout, args.session, body, now)
+            path = new_draft(
+                directory, project, checkout, args.harness, args.session, body, now
+            )
         else:
             data = read_draft(path, project, enabled, args.state_dir)
             if args.expect != data["token"]:
@@ -768,12 +782,18 @@ def cmd_draft(args: argparse.Namespace) -> int:
 
 
 def add_draft_commands(sub) -> None:
-    parser = sub.add_parser("draft", help="OpenClaw drafts shared across worktrees (JSON)")
+    parser = sub.add_parser("draft", help="harness drafts shared across worktrees (JSON)")
     parser.add_argument("--project", type=Path, default=Path.cwd(), help="checkout or folder")
     parser.set_defaults(func=cmd_draft)
     actions = parser.add_subparsers(dest="action", required=True)
     actions.add_parser("list", help="list draft and paused plans")
     new = actions.add_parser("new", help="save Markdown from stdin; no config needed")
+    new.add_argument(
+        "--harness",
+        required=True,
+        choices=DRAFT_HARNESSES,
+        help="the harness writing this draft; kept in the file and in the archive",
+    )
     new.add_argument("--session", default="unknown", help="originating session key")
     for action, help_text in (
         ("show", "read text and current change token"),
@@ -812,6 +832,7 @@ def cmd_list(args: argparse.Namespace) -> int:
                 "title": plan_title(body) or path.stem,
                 "status": meta.get("status", "unknown"),
                 "approval": meta.get("approval", "unknown"),
+                "harness": meta.get("harness", "unknown"),
                 "created": meta.get("created", "unknown"),
                 "path": str(path),
             }
@@ -824,7 +845,7 @@ def cmd_list(args: argparse.Namespace) -> int:
         print(f"No plans filed for {repo_root(Path.cwd())}")
         return 0
     for r in rows:
-        print(f"{r['created']}  {r['status']:<10}  {r['id']}")
+        print(f"{r['created']}  {r['status']:<10}  {r['harness']:<11}  {r['id']}")
         print(f"{'':22}{r['title']}")
     return 0
 
