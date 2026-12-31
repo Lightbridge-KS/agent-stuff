@@ -210,7 +210,7 @@ the directory exists. Adding an agent is one TOML block, no Python change.
 
 ```toml
 [claude]  skills = "~/.claude/skills"   agents = "~/.claude/agents"
-[codex]   skills = "~/.codex/skills"    agents = "~/.codex/agents"  agent_format = "codex"  agent_mode = "copy"
+[codex]   skills = "~/.codex/skills"    agents = "~/.codex/agents"  harness = "codex"  agent_format = "codex"  agent_mode = "copy"
 [pi]      skills = "~/.pi/agent/skills"
 [pi-roam] skills = "~/.config/pi/skills"  harness = "pi-roam"
 [dsh]     skills = "~/.dsh/skills"

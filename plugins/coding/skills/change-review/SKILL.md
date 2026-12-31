@@ -2,7 +2,7 @@
 name: change-review
 description: "Review a candidate change — staged work, a branch, or a pull request — with fresh-context reviewer subagents across five lenses (correctness, reproducibility, spec, standards, prose). Findings return to the main agent, which owns every decision. Use before committing durable work (the `pr` skill calls this) or when asked for a change review of a branch, a PR, or 'since X'. Claude Code, Codex, Pi Roam and OpenClaw."
 metadata:
-  version: "2026-12-30"
+  version: "2026-12-31"
 ---
 
 # Change review
